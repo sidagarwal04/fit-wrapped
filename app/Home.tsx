@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { ArrowRight, ChevronDown, CirclePlay, Earth, ExternalLink, FileUp, Image, LoaderCircle, LogOut, Menu, Play, Plus, ShieldCheck, Sparkles, Target, Upload, Users, X } from "lucide-react";
+import { ArrowRight, ChevronDown, CirclePlay, Dumbbell, Earth, FileUp, LoaderCircle, LogOut, Menu, Play, Plus, ShieldCheck, Sparkles, Trophy, Upload, Users, X } from "lucide-react";
 import { demoDays, summarize, YEAR, type Day } from "../lib/recap";
 import { highlights } from "../lib/periods";
 import type { ArtCard } from "../lib/artwork";
@@ -10,11 +10,10 @@ import { copy, languages } from "../lib/copy";
 import { activitySession } from "../lib/activity-session";
 import { Athlete, Brand, Google } from "./Brand";
 import Dashboard, { type Account, type Tab } from "./Dashboard";
+import GoogleConnection from "./GoogleConnection";
 
 const Story = dynamic(() => import("./Story"));
 type Panel = "import" | "google" | "connecting" | "unlinked" | "loading" | "error" | "privacy" | "terms" | "how" | "data";
-const healthConnectHelp = "https://support.google.com/googlehealth/answer/14506680";
-const googleStart = "/api/google?start";
 const errors: Record<string,string> = {
   expired:"Your connection expired. Please start again with Google.",
   config:"Google sign-in hasn’t been configured on this site yet.",
@@ -42,10 +41,10 @@ export default function Home({ configured }: { configured:boolean }) {
   const titles = {import:t.importTitle, google:t.connect, connecting:t.checkingHealth, unlinked:t.unlinkedTitle,
     loading:t.loading, error:t.data, privacy:t.privacy, terms:t.terms, how:t.how, data:t.data};
   const features = [
-    {icon:CirclePlay,title:t.monthlies,body:t.desc1,tab:"overview"},
-    {icon:Target,title:t.goals,body:t.desc2,tab:"goals"},
+    {icon:CirclePlay,title:t.monthlies,body:t.desc1,tab:"demo"},
+    {icon:Trophy,title:t.achievements,body:t.desc2,tab:"overview"},
     {icon:Users,title:t.matchups,body:t.desc3,tab:"matchups"},
-    {icon:Image,title:t.cards,body:t.desc4,tab:"workouts"},
+    {icon:Dumbbell,title:t.workoutHistory,body:t.desc4,tab:"workouts"},
   ] as const;
   function fail(reason:string) {
     if (reason === "unlinked") return setPanel("unlinked");
@@ -84,10 +83,10 @@ export default function Home({ configured }: { configured:boolean }) {
     setDemoCards(undefined);
     setPanel(next);
   }
-  function feature(tab:Tab) {
-    if (tab === "overview") return demo();
+  function feature(tab:Tab | "demo") {
+    if (tab === "demo") return demo();
     destination.current = tab;
-    if (tab === "workouts") return setPanel("data");
+    if (tab !== "matchups") return setPanel("data");
     setAccount({days:[],source:"Local",tab,invite});
     window.scrollTo(0,0);
   }
@@ -132,9 +131,11 @@ export default function Home({ configured }: { configured:boolean }) {
     if (invitation) setInvite(invitation);
     destination.current = tab;
     if (!callback) {
+      const shortcut = url.searchParams.get("view");
+      if (shortcut && shortcut !== tab) clearShortcut(tab);
       if (activity) setAccount({...activity,tab,invite:invitation});
-      else if (tab === "goals" || tab === "matchups") setAccount({days:[],source:"Local",tab,invite:invitation});
-      else if (url.searchParams.get("view")) setPanel("data");
+      else if (tab === "matchups") setAccount({days:[],source:"Local",tab,invite:invitation});
+      else if (shortcut) setPanel("data");
       return;
     }
     history.replaceState(null,"",invitation ? `/?invite=${encodeURIComponent(invitation)}` : "/");
@@ -148,8 +149,12 @@ export default function Home({ configured }: { configured:boolean }) {
   },[]);
   useEffect(() => { document.documentElement.lang = locale; },[locale]);
   useEffect(() => {
-    if (panel) dialog.current?.showModal();
-    else dialog.current?.close();
+    const sheet = dialog.current;
+    if (!sheet) return;
+    if (!panel) return sheet.close();
+    sheet.showModal();
+    // Switching from a scrolled setup guide to Takeout should start at the title.
+    sheet.scrollTop = 0;
   },[panel]);
 
   async function takeout(input:File) {
@@ -206,7 +211,7 @@ export default function Home({ configured }: { configured:boolean }) {
           <h2>{t.section}</h2>
           <div className="features">
             {features.map(({title,body,icon:Icon,tab},i) =>
-              <button key={tab} onClick={() => feature(tab)} title={tab==="overview" ? t.demo : title}>
+              <button key={tab} onClick={() => feature(tab)} title={tab==="demo" ? t.demo : title}>
                 <i className={`tone tone-${i}`}><Icon size={24}/></i>
                 <ArrowRight size={19}/>
                 <strong>{title}</strong>
@@ -243,36 +248,10 @@ export default function Home({ configured }: { configured:boolean }) {
           {[t.step1,t.step2,t.step3].map((step,i) => <p className="how-step" key={step}><b>{i+1}</b>{step}</p>)}
           {preview}
         </>}
-        {panel === "google" && <>
-          {configured && <p>{t.healthRequired}</p>}
-          <p>{t.googleInfo}</p>
-          {configured && <p>{t.sessionInfo}</p>}
-          <a className="inline" href={healthConnectHelp} target="_blank" rel="noreferrer">Google Fit &amp; Health Connect ↗</a>
-          {configured ?
-            <a className="action primary" href={googleStart} onClick={rememberDestination}><span className="g"><Google/></span>{t.google}</a>
-            : <p className="notice">{t.setup}</p>}
-          <button className="action" onClick={() => setPanel("import")}>{t.importInstead}<ArrowRight/></button>
-          {!configured && preview}
-        </>}
-        {panel === "unlinked" && <>
-          <p>{t.unlinkedInfo}</p>
-          <ol className="health-steps">
-            <li>
-              <p>{t.linkProfile}</p>
-              <a className="action primary" href="https://fitbit.google.com/auth/signup" target="_blank" rel="noopener noreferrer">
-                {t.connect}<ExternalLink/>
-              </a>
-            </li>
-            <li><p>{t.linkHistory} <a href={healthConnectHelp} target="_blank" rel="noopener noreferrer">{t.more} ↗</a></p></li>
-            {configured && <li>
-              <p>{t.linkReturn}</p>
-              <a className="action secondary" href={googleStart} onClick={rememberDestination}>
-                <span className="g"><Google/></span>{t.retry}
-              </a>
-            </li>}
-          </ol>
-          <button className="fit-import" onClick={() => setPanel("import")}><Upload size={18}/>{t.importFit}</button>
-        </>}
+        {(panel === "google" || panel === "unlinked") &&
+          <GoogleConnection t={t} configured={configured} unlinked={panel === "unlinked"}
+            onGoogle={rememberDestination} onImport={() => setPanel("import")}/>}
+        {panel === "google" && !configured && preview}
         {panel === "import" && <>
           <p><b>Google Fit · </b><a className="inline" href="https://takeout.google.com/" target="_blank" rel="noreferrer">Takeout ↗</a><br/>{t.fitFile}</p>
           <p><b>Apple Health</b><br/>{t.appleFile}</p>
@@ -294,7 +273,7 @@ export default function Home({ configured }: { configured:boolean }) {
           <p>Local files and photos stay in your browser. Google Health activity passes through our server once per import. Sign-in uses temporary cookies. We don’t request offline access or save activity history on our server.</p>
           <p>To restore your dashboard after a refresh, this tab temporarily keeps imported daily totals, workouts, the data source and your last dashboard tab in browser session storage. This snapshot doesn’t include credentials or update automatically. Reconnect or import again for new data.</p>
           <p>Choose <b>{t.leave}</b> to clear this tab’s snapshot, especially on a shared device. Browsers may restore closed tabs. If session storage is blocked or full, you may need to import again after refreshing.</p>
-          <p>Goals are local by default. If you enable sync, the server stores your targets and activity labels, not your progress. Anyone with the pairing code can read, edit or delete those goals. You can delete the synced copy in Goals.</p>
+          <p>Achievements are calculated in your browser. Targets, activity labels and pairing details saved by older versions may remain in browser storage. Previously synced targets and labels may remain on the server. This version doesn’t access or delete those records. Contact the site operator about server-side removal.</p>
           <p>Matchups use a membership cookie. The server stores challenge settings, your alias and the totals you explicitly share. Members see your alias and submitted totals. Leave a matchup or delete it as host to remove those records.</p>
           <p>Google data use follows the <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noreferrer">Google API Services User Data Policy</a>, including Limited Use. <a href="https://myaccount.google.com/connections" target="_blank" rel="noreferrer">Revoke access</a>.</p>
         </>}

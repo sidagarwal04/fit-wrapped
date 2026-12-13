@@ -34,8 +34,8 @@ test("reload restores only imported activity and the current dashboard tab until
     assert.deepEqual(reload().restore(url()), {
       activity: {source,days:account.days}, tab:"workouts", invite:undefined, callback:false,
     });
-    reload().selectTab("goals");
-    assert.equal(reload().restore(url()).tab,"goals");
+    reload().selectTab("matchups");
+    assert.equal(reload().restore(url()).tab,"matchups");
     reload().clear();
     assert.equal(reload().restore(url()).activity,undefined);
     assert.deepEqual([...data],[["unrelated","keep"]]);
@@ -46,7 +46,6 @@ test("shortcuts and invitations override the remembered tab without replacing ac
   const {reload} = tabStorage();
   reload().save(account);
   assert.equal(reload().restore(url("?view=overview")).tab,"overview");
-  assert.equal(reload().restore(url("?view=goals")).tab,"goals");
   const entry = reload().restore(url("?view=workouts&invite=sample"));
   assert.equal(entry.tab,"matchups");
   assert.equal(entry.invite,"sample");
@@ -54,10 +53,26 @@ test("shortcuts and invitations override the remembered tab without replacing ac
   assert.equal(reload().restore(url()).invite,undefined);
 });
 
+test("retired shortcuts and saved tabs fall back to Overview without losing activity", () => {
+  const {data,reload} = tabStorage();
+  assert.equal(reload().restore(url("?view=goals")).tab,"overview");
+  for (const shortcut of ["?view=goals",""]) {
+    reload().save(account);
+    if (!shortcut) data.set("fit-tab","goals");
+    const entry = reload().restore(url(shortcut));
+    assert.equal(entry.tab,"overview");
+    assert.deepEqual(entry.activity,{source:account.source,days:account.days});
+    assert.equal(data.get("fit-tab"),"overview");
+  }
+  assert.equal(reload().restore(url("?view=goals&invite=sample")).tab,"matchups");
+  data.set("fit-destination","goals");
+  assert.equal(reload().restore(url("#connected")).tab,"overview");
+});
+
 test("a new Google connection drops the old activity and consumes its return destination once", () => {
   const {reload,data} = tabStorage();
   reload().save(account);
-  reload().beginGoogle("goals","sample");
+  reload().beginGoogle("matchups","sample");
   assert.equal(reload().restore(url()).activity,undefined);
   assert.deepEqual(reload().restore(url("#connected")), {
     callback:true, invite:"sample", tab:"matchups", activity:undefined,
@@ -94,7 +109,7 @@ test("empty dashboards, demo and malformed snapshots cannot populate the dashboa
 test("blocked storage preserves deep links and failed writes never restore an older account", () => {
   const blocked = createActivitySession(() => { throw new Error("blocked"); });
   blocked.save(account);
-  blocked.selectTab("goals");
+  blocked.selectTab("overview");
   blocked.clear();
   assert.equal(blocked.restore(url("?view=workouts")).tab,"workouts");
   assert.ok(blocked.restore(url("#connected")).callback);

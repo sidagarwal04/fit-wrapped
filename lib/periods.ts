@@ -75,13 +75,8 @@ export function highlights(d: Recap, title: string, locale: string, t: Copy) {
   if (d.total > 0) {
     cards.push({scene:{kind:"best"},eyebrow:t.best, title:dateText(d.best.date,locale,{month:"long",day:"numeric",year:"numeric"}),
       subtitle:`${n(d.best.steps)} ${t.steps}`,stats:[{label:t.daily,value:n(d.average)}]});
-    if (d.days[0].date.slice(0,7) !== d.days.at(-1)!.date.slice(0,7)) {
-      const months = new Map<string,number>();
-      for (const day of d.days) {
-        const k = day.date.slice(0,7);
-        months.set(k, (months.get(k) ?? 0) + day.steps);
-      }
-      const [key, steps] = [...months].sort((a,b) => b[1]-a[1])[0];
+    if (d.peakMonth && d.days[0].date.slice(0,7) !== d.days.at(-1)!.date.slice(0,7)) {
+      const {key, steps} = d.peakMonth;
       const first = new Date(`${key}-01`);
       const offset = first.getUTCDay();
       const length = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth()+1, 0)).getUTCDate();
@@ -101,7 +96,7 @@ export function highlights(d: Recap, title: string, locale: string, t: Copy) {
         stats:[{label:title,value:n(d.average)}]});
     }
     cards.push({scene:{kind:"streak"},eyebrow:title,title:metrics[4].value!,subtitle:t.streak,
-      stats:[{label:t.day10,value:n(d.goalDays)}]});
+      stats:[{label:t.day10,value:n(d.tenKDays)}]});
   }
   add("workouts",3,[6,1]);
   add("time",1,[5,2]);

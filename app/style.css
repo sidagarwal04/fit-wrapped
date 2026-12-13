@@ -109,15 +109,23 @@ dialog::backdrop {background:#10244888;backdrop-filter:blur(7px)}
 .sheet .notice {background:#fff4dc;border-radius:14px;padding:15px}
 .how-step {gap:15px}
 .how-step b {background:#eef5ff;min-width:36px;text-align:center;line-height:36px;border-radius:50%}
-.health-steps {display:grid;gap:20px;padding:0;margin:0;list-style:none;counter-reset:step}
+.sheet section:has(.health-steps) {overflow-wrap:anywhere;gap:14px}
+.sheet section:has(.health-steps) :is(h2,.fw-close) {grid-area:1/1}
+.sheet section:has(.health-steps) .fw-close {position:sticky;right:0;top:12px;justify-self:end}
+.health-help summary {color:#135ebf;font-weight:550;padding:10px 0}
+.health-help[open] summary {margin-bottom:10px}
+.health-steps {display:grid;gap:16px;padding:0;margin:0;list-style:none;counter-reset:step}
 .health-steps li {display:grid;grid-template-columns:32px minmax(0,1fr);gap:12px;align-items:start;counter-increment:step}
 .health-steps li::before {
   content:counter(step);background:#eef5ff;color:#135ebf;font-weight:650;
   text-align:center;line-height:32px;border-radius:50%;
 }
+.health-steps p {font-size:15px;line-height:1.45}
+.health-steps p+p {margin-top:8px}
 .health-steps .action {grid-column:2;min-height:48px;padding:9px 14px;text-align:center;overflow-wrap:anywhere}
-.fit-import {display:flex;align-items:center;justify-content:center;gap:9px;padding:18px 0 3px;border-top:1px solid var(--line);color:#135ebf;font-weight:550}
-.fit-import:hover {text-decoration:underline;text-underline-offset:4px}
+.fit-import {font-size:14px;line-height:1.5;color:var(--muted);min-height:44px;margin:-8px 0}
+.fit-import span {text-decoration:underline;text-underline-offset:3px}
+.fit-import:hover {color:#135ebf}
 .spin {animation:spin 1.2s linear infinite;margin:auto}
 @keyframes spin {to {transform:rotate(360deg)}}
 .fw-close {position:absolute;top:17px;right:17px;justify-content:center;width:36px;height:36px;border-radius:50%;background:#f0f5fd;color:var(--ink);z-index:1}
@@ -138,7 +146,7 @@ dialog::backdrop {background:#10244888;backdrop-filter:blur(7px)}
 .period .picker {padding:7px 8px}
 .summary-grid {display:grid;grid-template-columns:2.2fr 1fr;gap:18px}
 .metrics {display:grid;grid-template-columns:repeat(4,1fr);gap:13px}
-.metrics section,.trend,.wrap-preview {background:white;border:1px solid var(--line);border-radius:22px;padding:23px 18px;min-width:0}
+.metrics section,.trend,.achievements,.wrap-preview {background:white;border:1px solid var(--line);border-radius:22px;padding:23px 18px;min-width:0}
 .metrics span {flex-flow:column;align-items:flex-start;gap:13px;color:var(--muted);font-size:15px}
 .metrics strong {font-size:clamp(21px,1.85vw,27px);display:block;letter-spacing:-.038em;font-weight:650;margin-top:5px;overflow-wrap:anywhere}
 .wrap-preview {
@@ -160,8 +168,33 @@ dialog::backdrop {background:#10244888;backdrop-filter:blur(7px)}
 .wrap-details span {color:#e0ecff}
 .wrap-details h2 {font-size:32px;letter-spacing:-.05em;line-height:1.15;margin:4px 0}
 .wrap-details button {max-width:100%;margin:14px auto 0;color:#145dda;border:none;min-height:46px;font-weight:650}
-.trend {grid-column:1/-1;padding:25px 32px}
-.trend h2 {font-size:23px;letter-spacing:-.035em}
+.trend,.achievements {grid-column:1/-1;padding:25px 32px}
+.trend h2,.achievements h2 {font-size:23px;letter-spacing:-.035em}
+.achievements {overflow-wrap:anywhere}
+.achievements header {display:flex;align-items:baseline;justify-content:space-between;gap:4px 16px;flex-wrap:wrap;margin-bottom:16px}
+.achievements header span,.achievements p {font-size:14px;line-height:1.4;color:var(--muted)}
+.achievements ul {display:flex;flex-wrap:wrap;gap:10px;list-style:none;margin:0;padding:0}
+.achievements li {
+  --accent:#1e66ce;--wash:#edf5ff;
+  display:flex;align-items:center;justify-content:center;flex:1;min-width:0;
+  padding:16px 10px;gap:12px;border-radius:16px;background:var(--wash);
+}
+.achievements li[data-kind=streak] {--accent:#d2472d;--wash:#fff1eb}
+.achievements li[data-kind=distance] {--accent:#098467;--wash:#e8faf3}
+.achievements li[data-kind=workouts] {--accent:#7852c1;--wash:#f4f0ff}
+.achievements li[data-kind=month] {--accent:#b16a00;--wash:#fff6dd}
+.achievements li>span {
+  display:grid;place-items:center;flex:none;width:48px;height:48px;border-radius:50%;
+  color:var(--accent);background:linear-gradient(135deg,white 35%,var(--wash) 35% 53%,white 53%);
+  border:2px solid;box-shadow:0 3px 0 var(--accent),inset 0 0 0 3px white,inset 0 0 0 4px var(--wash);
+}
+.achievements h3 {font-size:16px;line-height:1.2;letter-spacing:-.02em;font-weight:650;margin-bottom:4px}
+@media(min-width:741px){
+  .achievements ul:has(li:nth-child(3)) li {flex-direction:column;text-align:center;justify-content:flex-start}
+}
+@media(min-width:741px) and (max-width:1030px){
+  .achievements ul:has(li:nth-child(5)) li {flex-basis:30%}
+}
 .chart {height:160px;display:flex;margin:33px 0 30px;gap:6px;border-bottom:1px solid var(--line);background:repeating-linear-gradient(#ecf1f9 0px 1px,transparent 1px 40px)}
 .chart div {flex:1;display:flex;align-items:end;justify-content:center;position:relative;min-width:0}
 .chart div i {background:#4b91fb;width:min(100%,54px);border-radius:6px 6px 0 0}
@@ -256,9 +289,12 @@ dialog::backdrop {background:#10244888;backdrop-filter:blur(7px)}
   .metrics section {padding:13px}
   .metrics span {font-size:13px}
   .chart small {font-size:10px}
-  .trend {padding:22px}
+  .trend,.achievements {padding:22px}
+  .achievements ul {gap:8px}
+  .achievements li {justify-content:flex-start;flex-basis:245px;padding:12px 14px}
+  .achievements li>span {width:40px;height:40px}
   .sheet section {padding:26px}
-  .sheet section:has(.health-steps) {gap:14px;padding:24px 20px}
+  .sheet section:has(.health-steps) {padding:24px 20px}
   .health-steps {gap:14px}
   .health-steps li {gap:9px}
   .health-steps .action {grid-column:1/-1}

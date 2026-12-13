@@ -28,16 +28,20 @@ export function summarize(input: Day[], range = { from: iso(start), to: iso(end 
   }
   const days = [...unique.values()].sort((a, b) => a.date.localeCompare(b.date));
   const months = Array<number>(12).fill(0);
+  const calendarMonths = new Map<string, number>();
   const weekdays = Array<number>(7).fill(0);
   const counts = Array<number>(7).fill(0);
-  let total = 0, meters = 0, distanceDays = 0, goalDays = 0, streak = 0, longest = 0;
+  let total = 0, meters = 0, distanceDays = 0, tenKDays = 0, streak = 0, longest = 0;
+  let streakEnd = "";
   let best = days[0];
   days.forEach((day, i) => {
     const date = new Date(day.date);
     const weekday = date.getUTCDay();
-    total += day.steps;
-    months[date.getUTCMonth()] += day.steps;
     if (!day.missingSteps) {
+      total += day.steps;
+      months[date.getUTCMonth()] += day.steps;
+      const key = day.date.slice(0, 7);
+      calendarMonths.set(key, (calendarMonths.get(key) ?? 0) + day.steps);
       weekdays[weekday] += day.steps;
       counts[weekday]++;
       if (best.missingSteps || day.steps > best.steps) best = day;
@@ -46,14 +50,19 @@ export function summarize(input: Day[], range = { from: iso(start), to: iso(end 
       meters += day.meters;
       distanceDays++;
     }
-    if (day.steps >= 10000) {
-      goalDays++;
+    if (!day.missingSteps && day.steps >= 10000) {
+      tenKDays++;
       const consecutive = i && date.getTime() - Date.parse(days[i - 1].date) === DAY;
       streak = consecutive ? streak + 1 : 1;
-      longest = Math.max(longest, streak);
+      if (streak > longest) {
+        longest = streak;
+        streakEnd = day.date;
+      }
     } else streak = 0;
   });
-  const workouts = days.flatMap(day => day.workouts ?? []);
+  const workouts = days.flatMap(day => day.workouts?.filter(w =>
+    w.date === day.date && w.type.trim() && Number.isFinite(w.minutes) && w.minutes > 0
+  ) ?? []);
   const sum = (field: "minutes" | "kcal") => {
     const values = days.flatMap(day => day[field] == null ? [] : [day[field]]);
     return values.length ? values.reduce((a,b) => a + b, 0) : undefined;
@@ -67,6 +76,9 @@ export function summarize(input: Day[], range = { from: iso(start), to: iso(end 
   const weekday = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][topDay];
   const topMonth = months.indexOf(Math.max(...months));
   const month = dateLabel(iso(Date.UTC(YEAR, topMonth)), { month: "long" });
+  // The illustrated calendar can show the first tied month; a winner needs a comparison.
+  const [peak, runnerUp] = [...calendarMonths].sort((a,b) => b[1] - a[1]);
+  const peakMonth = peak ? { key:peak[0], steps:peak[1], uniqueBest:!!runnerUp && peak[1] > runnerUp[1] } : undefined;
   const weekend = counts[0] + counts[6];
   const personality = longest >= 14 ? "Streak Machine"
     : weekend && weekend < tracked && (weekdays[0] + weekdays[6]) / weekend > average * 1.25
@@ -75,7 +87,7 @@ export function summarize(input: Day[], range = { from: iso(start), to: iso(end 
   const activities = new Map<string, number>();
   for (const {type} of workouts) activities.set(type, (activities.get(type) ?? 0) + 1);
   const top = [...activities].sort((a,b) => b[1] - a[1])[0];
-  return { days, total, best, average, longest, goalDays, km: meters / 1000, tracked,
+  return { days, total, best, average, longest, streakEnd, tenKDays, peakMonth, meters, km: meters / 1000, tracked,
     workouts, top, minutes, kcal,
     distanceDays, month, months, topMonth, weekday, means, topDay, personality };
 }

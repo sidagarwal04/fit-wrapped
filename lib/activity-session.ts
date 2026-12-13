@@ -7,7 +7,7 @@ const tabKey = "fit-tab";
 const fields = ["source","days","date","steps","missingSteps","meters","minutes","kcal","workouts","type","time"];
 
 function isTab(value: unknown): value is Tab {
-  return value === "overview" || value === "workouts" || value === "goals" || value === "matchups";
+  return value === "overview" || value === "workouts" || value === "matchups";
 }
 
 function imported(source: unknown) {
@@ -85,7 +85,8 @@ export function createActivitySession(storage: () => TabStorage) {
         view = store.getItem("fit-destination");
       } else {
         activity = readActivity(store);
-        if (activity && !invite && !isTab(view)) view = store.getItem(tabKey);
+        // An explicit but retired shortcut should open Overview, not a different saved tab.
+        if (activity && !invite && !view) view = store.getItem(tabKey);
       }
     } catch { clear(); }
     if (callback) clear();

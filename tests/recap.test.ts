@@ -17,7 +17,7 @@ test("streaks cross month boundaries but never missing dates or duplicate days",
   ])!;
   assert.equal(data.total, 35000);
   assert.equal(data.average, 8750);
-  assert.equal(data.goalDays, 3);
+  assert.equal(data.tenKDays, 3);
   assert.equal(data.longest, 2);
   assert.equal(data.month, "February");
   assert.equal(data.weekday, "Sunday");

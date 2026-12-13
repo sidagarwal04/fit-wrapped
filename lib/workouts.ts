@@ -13,8 +13,8 @@ export function sessions(days: Day[]) {
 }
 
 export function workoutStats(workouts: Workout[]) {
-  let minutes = 0, meters = 0, kcal = 0, pacedMinutes = 0;
-  let distances = 0, energies = 0, paced = 0;
+  let minutes = 0, meters = 0, kcal = 0, steps = 0, pacedMinutes = 0;
+  let distances = 0, energies = 0, stepSamples = 0, paced = 0;
   for (const w of workouts) {
     minutes += w.minutes;
     if (recorded(w.meters)) {
@@ -29,6 +29,10 @@ export function workoutStats(workouts: Workout[]) {
       energies++;
       kcal += w.kcal;
     }
+    if (recorded(w.steps)) {
+      stepSamples++;
+      steps += w.steps;
+    }
   }
   const count = workouts.length;
   return {
@@ -36,12 +40,36 @@ export function workoutStats(workouts: Workout[]) {
     minutes: { value: minutes, samples: count },
     meters: { value: distances ? meters : undefined, samples: distances },
     kcal: { value: energies ? kcal : undefined, samples: energies },
+    steps: { value: stepSamples ? steps : undefined, samples: stepSamples },
     // Seconds per km, weighted by distance. Never include time from unmeasured sessions.
     pace: { value: paced ? pacedMinutes * 60_000 / meters : undefined, samples: paced },
   };
 }
 
 export type WorkoutMetric = keyof ReturnType<typeof workoutStats>;
+
+export function workoutHistory(days: Day[]) {
+  // The imported date is local. Keep newest-first order and the original sessions
+  // for search, overview counts, and averages; a daily row isn't a new session.
+  const groups = new Map<string, Workout[]>();
+  for (const w of sessions(days)) {
+    const key = `${w.date}:${w.type}`;
+    const group = groups.get(key);
+    if (group) group.push(w);
+    else groups.set(key, [w]);
+  }
+  return Array.from(groups, ([key, workouts]) => {
+    const { date, type, time } = workouts[0];
+    return { key, date, type, time: workouts.length === 1 ? time : undefined, workouts };
+  });
+}
+
+export function workoutDistanceFormatter(locale: string) {
+  const km = new Intl.NumberFormat(locale, {
+    style: "unit", unit: "kilometer", maximumFractionDigits: 3,
+  }).format;
+  return (meters: number) => meters > 0 && meters < 1 ? `<${km(0.001)}` : km(meters / 1000);
+}
 
 export function workoutTrend(days: Day[], workouts: Workout[]) {
   if (!days.length) return [];

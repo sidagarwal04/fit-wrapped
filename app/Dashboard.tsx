@@ -2,19 +2,20 @@
 
 import { useMemo, useState } from "react";
 import dynamic from "next/dynamic";
-import { Activity, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Dumbbell, Flame, Footprints, LayoutDashboard, Medal, Play, Route, Sparkles, Target, Timer, Users } from "lucide-react";
+import { Activity, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Dumbbell, Flame, Footprints, LayoutDashboard, Medal, Play, Route, Sparkles, Timer, Users } from "lucide-react";
 import { summarize, type Day, type Source } from "../lib/recap";
+import { achievements } from "../lib/achievements";
 import { buckets, highlights, periods, type Unit } from "../lib/periods";
 import { copy } from "../lib/copy";
 import { displayName, limitName, nameLabels, personalizeCards } from "../lib/personalization";
+import Achievements from "./Achievements";
 import styles from "./wrapName.module.css";
 
 const Story = dynamic(() => import("./Story"));
 const StoryCover = dynamic(() => import("./StoryCover"));
 const Workouts = dynamic(() => import("./Workouts"));
-const Goals = dynamic(() => import("./Goals"));
 const Matchups = dynamic(() => import("./Matchups"));
-const tabs = { overview:LayoutDashboard, workouts:Dumbbell, goals:Target, matchups:Users };
+const tabs = { overview:LayoutDashboard, workouts:Dumbbell, matchups:Users };
 export type Tab = keyof typeof tabs;
 export type Account = { days:Day[]; source:Exclude<Source,"Demo">; tab:Tab; invite?:string };
 const icons = [Footprints,Timer,Route,Dumbbell,Flame,Activity,Medal,Sparkles];
@@ -37,6 +38,7 @@ export default function Dashboard({ account, locale, selectTab, change }: {
   const period = ranges[i];
   const selected = useMemo(() => days.filter(d => d.date >= period.from && d.date <= period.to),[days,period]);
   const data = useMemo(() => summarize(selected,period),[selected,period]);
+  const earned = useMemo(() => data ? achievements(data,unit,locale,t) : [],[data,unit,locale,t]);
   const result = useMemo(() => data && highlights(data,period.label,locale,t),[data,period,locale,t]);
   const cards = useMemo(() => personalizeCards(result?.cards ?? [],name),[result,name]);
   const chart = useMemo(() => data ? buckets(data,unit,locale) : [],[data,unit,locale]);
@@ -54,8 +56,7 @@ export default function Dashboard({ account, locale, selectTab, change }: {
       })}</nav>
       <button className="source-tag" onClick={change}>{sourceName}<ChevronDown size={15}/></button>
     </div>
-    {tab === "goals" ? <Goals locale={locale} days={days} source={source}/> :
-      tab === "matchups" ? <Matchups days={days} source={source} locale={locale} invite={invite}/> :
+    {tab === "matchups" ? <Matchups days={days} source={source} locale={locale} invite={invite}/> :
       <>
         <div className="dash-title" style={singleYear ? {marginBottom:18} : undefined}>
           <h1>{tab === "workouts" ? t.workouts : t.summary}</h1>
@@ -100,6 +101,7 @@ export default function Dashboard({ account, locale, selectTab, change }: {
                 <button onClick={() => setPlaying(true)} aria-haspopup="dialog" className="action"><Play fill="currentColor"/>{t.play}</button>
               </div>
             </section>
+            <Achievements earned={earned} period={period.label} t={t}/>
             {!!chart.length && <section className="trend">
               <h2>{t.trend}</h2>
               <div className="chart">
