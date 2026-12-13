@@ -11,6 +11,7 @@ import { copy } from "../lib/copy";
 import { limitName, nameLabels, personalWrap } from "../lib/personalization";
 import type { Design } from "../lib/artwork";
 import Achievements from "./Achievements";
+import DashboardOptions, { type DashboardAction } from "./DashboardOptions";
 import styles from "./wrapName.module.css";
 
 const Story = dynamic(() => import("./Story"));
@@ -21,8 +22,9 @@ export type Tab = keyof typeof tabs;
 export type Account = { days:Day[]; source:Source; tab:Tab; google?:GoogleSnapshot };
 const icons = [Footprints,Timer,Route,Dumbbell,Flame,Activity,Medal,Sparkles];
 
-export default function Dashboard({ account, locale, selectTab }: {
+export default function Dashboard({ account, locale, selectTab, configured, onAction }: {
   account:Account; locale:string; selectTab:(tab:Tab)=>void;
+  configured:boolean; onAction:(action:DashboardAction)=>void;
 }) {
   const {days, tab} = account;
   const t = copy(locale);
@@ -49,19 +51,23 @@ export default function Dashboard({ account, locale, selectTab }: {
   const fmt = (n:number) => n.toLocaleString(locale);
 
   return <main className="dash shell">
-    <div className="dash-nav">
-      <nav>{(Object.keys(tabs) as Tab[]).map(name => {
-        const Icon = tabs[name];
-        return <button key={name} aria-pressed={tab === name} onClick={() => selectTab(name)}>
-          <Icon size={18}/>{t[name]}
-        </button>;
-      })}</nav>
-    </div>
     <div className="dash-title" style={singleYear ? {marginBottom:18} : undefined}>
-      <h1>{tab === "workouts" ? t.workouts : t.summary}</h1>
-      <div className="period-switch">
-        {(["week","month","year"] as const).map(key =>
-          <button key={key} aria-pressed={unit === key} onClick={() => setUnit(key)}>{t[key]}</button>)}
+      <div className="dash-nav">
+        <nav>{(Object.keys(tabs) as Tab[]).map(name => {
+          const Icon = tabs[name];
+          return <button key={name} aria-pressed={tab === name} onClick={() => selectTab(name)}>
+            <Icon size={18}/>{t[name]}
+          </button>;
+        })}</nav>
+        <h1>{tab === "workouts" ? t.workouts : t.summary}</h1>
+      </div>
+      <div className="dash-controls">
+        <DashboardOptions locale={locale} source={account.source} configured={configured}
+          fetchedAt={account.google?.fetchedAt} onSelect={onAction}/>
+        <div className="period-switch">
+          {(["week","month","year"] as const).map(key =>
+            <button key={key} aria-pressed={unit === key} onClick={() => setUnit(key)}>{t[key]}</button>)}
+        </div>
       </div>
     </div>
     {!singleYear && <div className="period">

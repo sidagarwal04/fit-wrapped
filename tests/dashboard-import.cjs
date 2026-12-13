@@ -19,13 +19,16 @@ const { savedActivityKey } = require("../lib/activity-session");
 const { copy } = require("../lib/copy");
 const t = copy("en");
 const google = { profile:"A".repeat(43), fetchedAt:Date.UTC(2026,0,5,12) };
-const actions = [t.refresh,t.importApple,"Add days from Google Fit",t.privacy];
+const recovery = "Add days from Google Fit";
+const actions = [t.importApple,recovery];
+const refresh = ".dashboard-refresh";
+const trigger = '[aria-haspopup="menu"]';
 const $ = selector => document.querySelector(selector);
 const labelOf = b => b.getAttribute("aria-label");
 const menu = () => [...document.querySelectorAll("[role=menuitem]")].map(labelOf);
 const click = selector => act(async () => $(selector).click());
 async function option(label) {
-  await click('[aria-haspopup="menu"]');
+  await click(trigger);
   const button = [...document.querySelectorAll("[role=menuitem]")].find(b => labelOf(b) === label);
   assert.ok(button, label);
   await act(async () => button.click());
@@ -56,6 +59,39 @@ test.beforeEach(() => {
   localStorage.setItem("fit-lang","en");
   history.replaceState(null,"","/");
   global.fetch = async () => { throw new Error("Unexpected request"); };
+});
+
+test("dashboard dropdown manages focus independently of refresh and footer dialogs", async ctx => {
+  history.replaceState(null,"","/#connected");
+  global.fetch = async () => Response.json({days:[{date:"2026-01-01",steps:7}],google,
+    sync:{ticket:"synthetic",tag:"synthetic",hasHistory:true}});
+  ctx.after(await mount());
+  assert.equal($(".topbar [aria-haspopup=menu]"),null);
+  assert.equal($(".dash-controls > :first-child"),$(".dashboard-options"));
+  assert.equal($(".dashboard-options + .period-switch"),$(".period-switch"));
+  assert.deepEqual(menu(),actions);
+  const press = key => act(async () => {
+    document.activeElement.dispatchEvent(new window.KeyboardEvent("keydown",{key,bubbles:true}));
+  });
+  $(trigger).focus();
+  await press("ArrowDown");
+  assert.equal(labelOf(document.activeElement),t.importApple);
+  await press("ArrowUp");
+  assert.equal(labelOf(document.activeElement),recovery);
+  await press("Escape");
+  assert.equal(document.activeElement,$(trigger));
+  assert.ok($("[role=menu]").hidden);
+  await click(trigger);
+  await act(async () => { $("h1").dispatchEvent(new window.Event("pointerdown",{bubbles:true})); });
+  assert.ok($("[role=menu]").hidden);
+  assert.deepEqual([...document.querySelectorAll("footer button")].map(b => b.textContent),[t.privacy,t.terms]);
+  await click("footer button");
+  assert.equal($("dialog h2").textContent,t.privacy);
+  assert.ok($(".privacy-content [aria-describedby=clear-info]"));
+  assert.equal($(".privacy-content details button").textContent,"Delete synced history");
+  await click("dialog .fw-close");
+  await click("footer button:last-child");
+  assert.equal($("dialog h2").textContent,t.terms);
 });
 
 test("Apple rejection and cancellation preserve Google activity, personalization and sync until confirmed", async () => {
@@ -100,22 +136,26 @@ test("Apple rejection and cancellation preserve Google activity, personalization
   assert.equal(tab(),null);
   assert.deepEqual(saved(),{source:"Apple Health",days:[{date:"2026-01-01",steps:99}]});
   assert.equal($("#wrap-name").value,"");
-  assert.deepEqual(menu(),[t.importApple,t.connect,t.privacy]);
+  assert.deepEqual(menu(),[t.importApple,t.connect]);
+  assert.equal($(refresh),null);
   assert.deepEqual(requests,[["/api/google","POST",undefined],["/api/google","PATCH",'{"action":"exit"}']]);
   await unmount();
 });
 
-test("both fresh and restored Google reads put refresh first, including sync failures", async () => {
+test("fresh and restored Google reads show refresh with the menu closed, including sync failures", async () => {
   for (const syncFailed of [false,true]) {
     sessionStorage.clear();
     history.replaceState(null,"","/#connected");
     global.fetch = async () => Response.json({days:[{date:"2026-01-01",steps:7}],syncFailed});
     const unmount = await mount();
     assert.deepEqual(menu(),actions);
+    assert.equal(labelOf($(refresh)),t.refresh);
+    assert.ok($(".dashboard-refresh small"));
     await unmount();
     const close = await mount();
     assert.equal(tab().source,"Google Health");
     assert.deepEqual(menu(),actions);
+    assert.ok($(".dashboard-refresh small"));
     await close();
   }
 });
@@ -127,9 +167,8 @@ test("a saved legacy snapshot offers refresh without inventing an update time", 
   localStorage.setItem(savedActivityKey,JSON.stringify(combined));
   const unmount = await mount();
   assert.deepEqual(menu(),actions);
-  await click('[aria-haspopup="menu"]');
-  assert.equal($("[role=menuitem] small"),null);
-  await click("[role=menuitem]");
+  assert.equal($(".dashboard-refresh small"),null);
+  await click(refresh);
   assert.ok($('dialog a[href="/api/google?start"]'));
   assert.equal($("dialog .fit-import"),null);
   await click("dialog .fw-close");
@@ -143,7 +182,7 @@ test("a saved legacy snapshot offers refresh without inventing an update time", 
 });
 
 async function startRefresh() {
-  await option(t.refresh);
+  await click(refresh);
   const link = $('dialog a[href="/api/google?start"]');
   assert.ok(link);
   link.addEventListener("click", e => e.preventDefault(), {once:true});
@@ -152,6 +191,7 @@ async function startRefresh() {
 
 test("refresh keeps local ZIP supplements and opt-out, reads only on sign-in", async ctx => {
   ctx.mock.timers.enable({apis:["Date"],now:google.fetchedAt});
+  const timer = ctx.mock.method(window,"setInterval",() => 1);
   const twoDays = 2*24*3600*1000;
   const added = zip("Takeout/Fit/Daily activity metrics.csv",csv+"\n2026-01-02,40");
   for (const remember of [true,false]) {
@@ -168,26 +208,19 @@ test("refresh keeps local ZIP supplements and opt-out, reads only on sign-in", a
     };
     history.replaceState(null,"","/#connected");
     let unmount = await mount(false);
-    const trigger = '[aria-haspopup="menu"]';
-    await click(trigger);
-    assert.equal($("[role=menuitem] small").textContent,"Last updated now");
-    assert.equal(document.activeElement,$("[role=menuitem]"));
-    assert.equal(document.activeElement.getAttribute("aria-describedby"),$("[role=menuitem] small").id);
-    await click(trigger);
+    assert.equal($(".dashboard-refresh small").textContent,"Last updated now");
+    assert.equal($(refresh).getAttribute("aria-describedby"),$(".dashboard-refresh small").id);
     ctx.mock.timers.tick(twoDays);
-    await act(async () => $(trigger).dispatchEvent(new window.KeyboardEvent("keydown",{key:"ArrowDown",bubbles:true})));
-    assert.equal($("[role=menuitem] small").textContent,"Last updated 2 days ago");
-    await click(trigger);
-    await option(actions[2]);
+    await act(async () => timer.mock.calls.at(-1).arguments[0]());
+    assert.equal($(".dashboard-refresh small").textContent,"Last updated 2 days ago");
+    await option(recovery);
     if (!remember) await click("dialog input[type=checkbox]");
     await choose(added);
     assert.deepEqual(snapshot().google,{...first,localDates:["2026-01-01","2026-01-02"]});
     await unmount();
     unmount = await mount(false);
     assert.deepEqual(menu(),actions);
-    await click(trigger);
-    assert.equal($("[role=menuitem] small").textContent,"Last updated 2 days ago");
-    await click(trigger);
+    assert.equal($(".dashboard-refresh small").textContent,"Last updated 2 days ago");
     assert.equal(requests.length,1);
     await startRefresh();
     await unmount();
@@ -198,8 +231,7 @@ test("refresh keeps local ZIP supplements and opt-out, reads only on sign-in", a
     assert.deepEqual(snapshot().google,{...result.google,localDates:["2026-01-01"]});
     assert.equal((remember ? tab : saved)(),null);
     assert.deepEqual(requests,Array(2).fill(["/api/google","POST",undefined]));
-    await click(trigger);
-    assert.equal($("[role=menuitem] small").textContent,"Last updated now");
+    assert.equal($(".dashboard-refresh small").textContent,"Last updated now");
     await unmount();
   }
 });
@@ -277,7 +309,8 @@ test("standalone Fit imports remain reachable from the homepage and unlinked set
     await click(hash ? "dialog .fit-import" : ".cta .action:not(.primary)");
     await choose(hash ? new File([csv],"fit.csv") : fit);
     assert.equal(saved().source,"Takeout");
-    assert.deepEqual(menu(),[t.importApple,t.connect,t.privacy]);
+    assert.deepEqual(menu(),[t.importApple,t.connect]);
+    assert.equal($(refresh),null);
     await unmount();
   }
 });

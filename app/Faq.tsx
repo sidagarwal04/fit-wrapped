@@ -9,7 +9,7 @@ export default function Faq({ locale }: { locale: string }) {
       <details key={topic}>
         <summary><span>{question}</span><Plus aria-hidden="true"/></summary>
         <p>{answer}{link && <> <a href={link.href} target="_blank" rel="noopener noreferrer">{link.label}</a></>}</p>
-        {topic === "session" && <p><b>⋯ → {copy(locale).refresh}</b> {copy(locale).refreshHelp}</p>}
+        {topic === "session" && <p><b>{copy(locale).refresh}</b> {copy(locale).refreshHelp}</p>}
       </details>)}
   </section>;
 }

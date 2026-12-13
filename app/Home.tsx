@@ -16,7 +16,6 @@ import { recoveryCopy, takeoutUrl } from "../lib/recovery-copy";
 import AppleImport from "./AppleImport";
 import { Athlete, Brand, Google } from "./Brand";
 import Dashboard, { type Account, type Tab } from "./Dashboard";
-import DashboardOptions from "./DashboardOptions";
 import Faq from "./Faq";
 import Features from "./Features";
 import FitRecovery from "./FitRecovery";
@@ -331,13 +330,11 @@ export default function Home({ configured, syncEnabled = false }: { configured:b
               {Object.entries(languages).map(([key,label]) => <option key={key} value={key}>{label}</option>)}
             </select>
           </label>
-          {account ? <>
+          {account ?
             <button className="action" onClick={exit} aria-label={t.leave} title={retention && privacy.clear}>
               <LogOut/><span>{t.leave}</span>
             </button>
-            <DashboardOptions locale={locale} source={account.source} configured={configured} fetchedAt={account.google?.fetchedAt}
-              onSelect={next => { destination.current=account.tab; setPanel(next); }}/>
-          </> : preview}
+            : preview}
           {!account && <button aria-label="Menu" aria-expanded={menu} className="burger" onClick={() => setMenu(!menu)}>{menu ? <X/> : <Menu/>}</button>}
         </div>
       </div>
@@ -345,7 +342,8 @@ export default function Home({ configured, syncEnabled = false }: { configured:b
     {clearFailed && <p className="storage-status shell" role="alert">{privacy.clearFailed}</p>}
     {syncStatus === "failed" && !panel && <p className="storage-status shell" role="alert">{syncText.failed}</p>}
     {warning && <p className="storage-status shell" role="alert">{privacy.status[retention]}</p>}
-    {account ? <Dashboard key={importId} account={account} locale={locale} selectTab={selectTab}/> :
+    {account ? <Dashboard key={importId} account={account} locale={locale} selectTab={selectTab}
+      configured={configured} onAction={next => { destination.current=account.tab; setPanel(next); }}/> :
       <main className="shell">
         <section className="hero">
           <div className="intro">
@@ -361,8 +359,8 @@ export default function Home({ configured, syncEnabled = false }: { configured:b
         <Faq locale={locale}/>
       </main>}
     <footer className="shell"><span>Fit Wrapped · Sid Agarwal</span>
-      {!account && <button onClick={() => setPanel("privacy")}>{t.privacy}</button>}
-      <button onClick={() => setPanel("terms")}>{t.terms}</button>
+      <button aria-haspopup="dialog" onClick={() => setPanel("privacy")}>{t.privacy}</button>
+      <button aria-haspopup="dialog" onClick={() => setPanel("terms")}>{t.terms}</button>
     </footer>
     {demoCards && <Story cards={demoCards} t={t} close={() => setDemoCards(undefined)}
       demoActions={<>

@@ -17,7 +17,7 @@ test("installed shortcuts match the two dashboard tabs", () => {
   assert.doesNotMatch(manifest().description!, /matchup|challenge/i);
 });
 
-test("one collapsed, localized options menu offers only relevant dashboard actions", () => {
+test("Google refresh is separate from a single localized dropdown of relevant actions", () => {
   assert.equal(copy("en").moreOptions,"More options");
   assert.equal(copy("en").importApple,"Import Apple Health");
   for (const locale of Object.keys(languages)) {
@@ -27,24 +27,29 @@ test("one collapsed, localized options menu offers only relevant dashboard actio
       assert.notEqual(t[key],copy("en")[key],`${locale} ${key}`);
     }
     const recovery = recoveryCopy(locale).title;
-    for (const [source, configured, items] of [
-      ["Takeout", true, [t.importApple,t.connect]],
-      ["Apple Health", true, [t.importApple,t.connect]],
-      ["Takeout", false, [t.importApple]],
-      ["Google Health", true, [t.refresh,t.importApple,recovery]],
-      ["Google Health + Takeout", true, [t.refresh,t.importApple,recovery]],
-      ["Google Health + Takeout", false, [t.importApple,recovery]],
+    for (const [source, configured, refresh, items] of [
+      ["Takeout", true, false, [t.importApple,t.connect]],
+      ["Apple Health", true, false, [t.importApple,t.connect]],
+      ["Takeout", false, false, [t.importApple]],
+      ["Apple Health", false, false, [t.importApple]],
+      ["Google Health", true, true, [t.importApple,recovery]],
+      ["Google Health", false, false, [t.importApple,recovery]],
+      ["Google Health + Takeout", true, true, [t.importApple,recovery]],
+      ["Google Health + Takeout", false, false, [t.importApple,recovery]],
     ] as const) {
       const html = renderToStaticMarkup(createElement(DashboardOptions, {
         locale, source, configured, onSelect() {},
       }));
       const [trigger, menu] = html.split('<div role="menu"');
+      assert.equal(html.match(/aria-haspopup="menu"/g)?.length,1,locale);
       assert.ok(trigger.includes(`aria-label="${t.moreOptions}"`),locale);
       assert.match(trigger,/aria-haspopup="menu" aria-expanded="false"/);
-      assert.equal(trigger.replace(/<[^>]*>/g,""),"");
+      assert.equal(trigger.replace(/<[^>]*>/g,""),refresh ? t.refresh : t.moreOptions,locale);
+      assert.equal(trigger.includes(`aria-haspopup="dialog" aria-label="${t.refresh}"`),refresh,locale);
+      assert.doesNotMatch(html,/aria-describedby|<small|lucide-ellipsis/);
       assert.match(menu,/ hidden=""/);
       const actions = [...menu.matchAll(/<button role="menuitem"[^>]*aria-haspopup="dialog"[^>]*>(.*?)<\/button>/gs)];
-      assert.deepEqual(actions.map(a => a[1].replace(/<[^>]*>/g,"")), [...items,t.privacy],locale);
+      assert.deepEqual(actions.map(a => a[1].replace(/<[^>]*>/g,"")), items,locale);
     }
   }
 });
@@ -97,7 +102,7 @@ test("the localized dashboard has two tabs with shared period controls and inlin
     assert.ok(labels.step2.includes(labels.overview),locale);
     for (const tab of ["overview","workouts"] as const) {
       const html = renderToStaticMarkup(createElement(Dashboard, {
-        account:{days, tab, source:"Takeout"}, locale, selectTab() {},
+        account:{days, tab, source:"Takeout"}, locale, selectTab() {}, configured:true, onAction() {},
       }));
       const nav = html.match(/<nav>(.*?)<\/nav>/s)?.[1] ?? "";
       const buttons = [...nav.matchAll(/<button aria-pressed="(true|false)">(.*?)<\/button>/gs)];
@@ -112,6 +117,12 @@ test("the localized dashboard has two tabs with shared period controls and inlin
       assert.equal(html.includes(`<h1>${labels.workouts}</h1>`),tab === "workouts",locale);
       assert.equal(html.includes('id="wrap-name"'),tab === "overview",locale);
       assert.equal(html.includes('id="achievements-title"'),tab === "overview",locale);
+      const google = renderToStaticMarkup(createElement(Dashboard, {
+        account:{days,tab,source:"Google Health"}, locale, selectTab() {}, configured:true, onAction() {},
+      }));
+      const controls = google.split('class="dash-controls">')[1].split('class="period-switch">')[0];
+      assert.ok(controls.includes(`aria-label="${labels.refresh}"`),locale);
+      assert.ok(controls.includes(`aria-label="${labels.moreOptions}"`),locale);
     }
     const feed = renderToStaticMarkup(createElement(Workouts,{days,locale,period:"2026"}));
     assert.doesNotMatch(feed, /<dialog/);
