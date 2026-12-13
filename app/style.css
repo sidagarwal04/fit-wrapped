@@ -162,21 +162,23 @@ dialog::backdrop {background:#10244888;backdrop-filter:blur(7px)}
 .chart div:last-child span {right:0}
 .fw-player[open] {display:flex;align-items:center;width:fit-content;max-width:96vw}
 .fw-preview {position:relative;flex-shrink:0;width:min(45svh,51vw);touch-action:pan-y}
-.fw-preview canvas {display:block;width:100%;aspect-ratio:9/16;animation:appear .28s ease-out}
+.fw-preview canvas {display:block;width:100%;height:auto;aspect-ratio:9/16;animation:appear .28s ease-out}
 .fw-tools {width:265px;padding:30px;text-align:center}
 .fw-tools h2 {margin:10px 0}
 .fw-tools p {font-size:14px;margin-top:15px}
 .fw-meter {position:absolute;bottom:3%;width:90%;left:5%;display:flex;gap:4px}
-.fw-meter button {flex:1;display:block;background:#ffffff59;min-height:5px;border-radius:6px}
-.fw-meter i {display:block;height:5px;border-radius:6px}
-.fw-meter .done,.fw-meter .playing {background:white}
-.fw-meter .playing {animation:fill 6s linear;transform-origin:left}
-@keyframes fill {from{transform:scaleX(0)}}
+.fw-meter button {flex:1;display:block;background:#858596aa;min-height:5px;border-radius:6px;box-shadow:0 1px 3px #12102a4d}
+.fw-meter i {display:block;height:5px;border-radius:6px;transform-origin:left}
+.fw-meter .done {background:white}
 @keyframes appear {from{opacity:.5;transform:translateY(6px)}}
 .fw-controls {gap:9px;justify-content:center;margin:21px 0}
 .fw-controls button {background:#eff5ff;justify-content:center;border-radius:50%;width:44px;height:44px;color:#165fcf}
-.fw-exports {display:flex;gap:10px;flex-direction:column}
-.fw-exports .action {padding:10px 15px;font-size:15px;min-height:44px}
+.fw-exports,.fw-demo-actions {display:flex;gap:10px;flex-direction:column}
+.fw-exports .action,.fw-demo-actions .action {padding:10px 15px;font-size:15px;min-height:44px}
+.fw-demo-actions .g {flex-shrink:0}
+@media(min-width:741px){
+  .fw-tools:has(.fw-demo-actions) {width:310px}
+}
 @media(max-width:1060px){
   .shell {width:92%}
   .hero {padding:55px 0}
@@ -255,6 +257,9 @@ dialog::backdrop {background:#10244888;backdrop-filter:blur(7px)}
   .fw-controls button {width:35px;height:35px}
   .fw-exports {flex-direction:row;gap:6px}
   .fw-exports .action {flex:1;flex-direction:column;padding:9px 3px;gap:4px;font-size:12px;border-radius:14px}
+  .fw-demo-actions {gap:6px}
+  .fw-demo-actions .action {padding:6px 12px}
+  .fw-player:has(.fw-demo-actions) .fw-preview {width:min(94vw,39svh,calc(53svh - 100px))}
   footer {gap:13px;font-size:13px}
 }
 @media(max-width:440px){

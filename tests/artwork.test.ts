@@ -1,6 +1,9 @@
 import test, { type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { palette, renderImage, saveImage, saveVideo, type ArtCard } from "../lib/artwork";
+import { copy } from "../lib/copy";
+import { highlights } from "../lib/periods";
+import { demoDays, summarize } from "../lib/recap";
 
 const card: ArtCard = {
   eyebrow: "Morning run",
@@ -16,7 +19,7 @@ function environment(t: TestContext) {
   const ctx = {
     scale() {}, translate() {}, rotate() {}, save() {}, restore() {}, setLineDash() {},
     beginPath() {}, closePath() {}, lineTo() {}, moveTo() {}, stroke() {}, arc() {},
-    fill() {}, fillRect() {}, roundRect() {},
+    fill() {}, fillRect() {}, roundRect() {}, rect() {}, clip() {}, transform() {},
     drawImage: t.mock.fn(),
     createLinearGradient: () => ({ addColorStop() {} }),
     fillText(value: string) { text.push(value); },
@@ -39,6 +42,7 @@ function environment(t: TestContext) {
   t.mock.method(globalThis, "setTimeout", () => 0);
   const overrides = {
     document,
+    Path2D: class {},
     MediaRecorder: class {
       static isTypeSupported(type: string) { return type === "video/webm;codecs=vp8"; }
       state = "inactive";
@@ -88,6 +92,26 @@ test("a local landscape photo covers the entire story and crops from the center"
   const photo = { naturalWidth: 1920, naturalHeight: 960 } as HTMLImageElement;
   await renderImage(canvas, card, { layout: "Poster", tone: palette[0], photo });
   assert.deepEqual(drawImage.mock.calls[0].arguments, [photo, -1380, 0, 3840, 1920]);
+});
+
+test("every metric scene keeps the same headline and selected stats in PNG and video", async t => {
+  const {canvas, text, downloads} = environment(t);
+  const recap = summarize(demoDays())!;
+  const {cards} = highlights(recap, "2026", "en", copy("en"));
+  const energy = highlights(summarize([{date:"2026-03-01", steps:0, missingSteps:true, kcal:78}])!, "2026", "en", copy("en"));
+  assert.equal(energy.cards[0].scene?.kind, "energy");
+  const scenes = [...cards, energy.cards[0]];
+  for (const scene of scenes) {
+    text.length = 0;
+    await renderImage(canvas, scene);
+    assert.ok(text.includes(scene.title));
+    assert.ok(text.includes(scene.subtitle) || text.includes(scene.subtitle.toUpperCase()));
+    for (const stat of scene.stats) assert.ok(text.includes(stat.value) && text.includes(stat.label));
+  }
+  text.length = 0;
+  await saveVideo(scenes, new AbortController().signal, () => {});
+  for (const scene of scenes) assert.ok(text.includes(scene.title));
+  assert.deepEqual(downloads, ["fit-wrapped.webm"]);
 });
 
 test("video chooses a supported format, renders each card, and releases the stream", async t => {

@@ -13,16 +13,17 @@ const Goals = dynamic(() => import("./Goals"));
 const Matchups = dynamic(() => import("./Matchups"));
 const tabs = { overview:LayoutDashboard, workouts:Dumbbell, goals:Target, matchups:Users };
 export type Tab = keyof typeof tabs;
-export type Account = { days:Day[]; source:Source; tab:Tab; invite?:string; autoplay?:boolean };
+export type Account = { days:Day[]; source:Exclude<Source,"Demo">; tab:Tab; invite?:string };
 const icons = [Footprints,Timer,Route,Dumbbell,Flame,Activity,Medal,Sparkles];
 
-export default function Dashboard({ account, locale, change }: {account:Account; locale:string; change:(tab:Tab)=>void}) {
-  const {days, source, invite} = account;
+export default function Dashboard({ account, locale, selectTab, change }: {
+  account:Account; locale:string; selectTab:(tab:Tab)=>void; change:()=>void;
+}) {
+  const {days, source, invite, tab} = account;
   const t = copy(locale);
-  const [tab,setTab] = useState(account.tab);
   const [unit,setUnit] = useState<Unit>("year");
   const [anchor,setAnchor] = useState(days.at(-1)?.date ?? "");
-  const [playing,setPlaying] = useState(!!account.autoplay);
+  const [playing,setPlaying] = useState(false);
   const ranges = useMemo(() => periods(days, unit, locale, t),[days,unit,locale,t]);
   const i = Math.max(0,ranges.findIndex(r => anchor >= r.from && anchor <= r.to));
   const period = ranges[i];
@@ -32,18 +33,17 @@ export default function Dashboard({ account, locale, change }: {account:Account;
   const chart = data ? buckets(data,unit,locale) : [];
   const max = Math.max(...chart.map(x => x.steps),1);
   const fmt = (n:number) => n.toLocaleString(locale);
-  const sourceName = source === "Demo" ? t.sample : source === "Local" ? t.data : source;
+  const sourceName = source === "Local" ? t.data : source;
 
   return <main className="dash shell">
     <div className="dash-nav">
       <nav>{(Object.keys(tabs) as Tab[]).map(name => {
         const Icon = tabs[name];
-        return <button key={name} aria-pressed={tab === name} onClick={() => {
-          if (!days.length && (name === "overview" || name === "workouts")) change(name);
-          else setTab(name);
-        }}><Icon size={18}/>{t[name]}</button>;
+        return <button key={name} aria-pressed={tab === name} onClick={() => selectTab(name)}>
+          <Icon size={18}/>{t[name]}
+        </button>;
       })}</nav>
-      <button className="source-tag" onClick={() => change(tab)}>{sourceName}<ChevronDown size={15}/></button>
+      <button className="source-tag" onClick={change}>{sourceName}<ChevronDown size={15}/></button>
     </div>
     {tab === "goals" ? <Goals locale={locale} days={days} source={source}/> :
       tab === "matchups" ? <Matchups days={days} source={source} locale={locale} invite={invite}/> :

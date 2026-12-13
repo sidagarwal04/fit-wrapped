@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Check, CircleGauge, Download, ImagePlus, LockKeyhole, ReceiptText, Share2, Ticket, X } from "lucide-react";
+import { Check, CircleGauge, Download, ImagePlus, LockKeyhole, ReceiptText, Share2, Sparkles, Ticket, X } from "lucide-react";
 import { downloadFile, palette, renderImage, type ArtCard, type Design } from "../lib/artwork";
 import { studioLabels } from "./studioLabels";
 import styles from "./studio.module.css";
@@ -14,13 +14,13 @@ const layouts = [
 
 type Preview = { card: ArtCard; design: Design; file: File; shareable: boolean };
 
-export default function Studio({ card, close }: { card: ArtCard; close: () => void }) {
+export default function Studio({ card, storyLabel, close }: { card: ArtCard; storyLabel?: string; close: () => void }) {
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   const [labels, setLabels] = useState(() => studioLabels("en"));
-  const [design, setDesign] = useState<Design>({ layout: "Poster", tone: palette[0] });
+  const [design, setDesign] = useState<Design>({ layout: storyLabel ? "Story" : "Poster", tone: palette[0] });
   const [hidden, setHidden] = useState<number[]>([]);
   const [preview, setPreview] = useState<Preview>();
   const [message, setMessage] = useState("");
@@ -130,6 +130,11 @@ export default function Studio({ card, close }: { card: ArtCard; close: () => vo
           <fieldset>
             <legend>{labels.layout}</legend>
             <div className={styles.layouts}>
+              {storyLabel && <label style={{ gridColumn: "1 / -1" }}>
+                <input type="radio" name={`${id}-layout`} checked={design.layout === "Story"}
+                  onChange={() => setDesign(previous => ({ ...previous, layout: "Story" }))} />
+                <span style={{ flexDirection: "row", height: 48 }}><Sparkles size={20}/>{storyLabel}</span>
+              </label>}
               {layouts.map(({ name, Icon }, i) => (
                 <label key={name}>
                   <input type="radio" name={`${id}-layout`} checked={design.layout === name}
@@ -139,6 +144,7 @@ export default function Studio({ card, close }: { card: ArtCard; close: () => vo
               ))}
             </div>
           </fieldset>
+          {design.layout !== "Story" && <>
           <fieldset>
             <legend>{labels.color}</legend>
             <div className={styles.colors}>
@@ -170,6 +176,7 @@ export default function Studio({ card, close }: { card: ArtCard; close: () => vo
               <X size={18} aria-hidden="true" />
             </button>}
           </div>
+          </>}
           {card.stats.length > 0 && (
             <fieldset>
               <legend>{labels.stats}</legend>

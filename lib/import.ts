@@ -1,5 +1,5 @@
 import { appleReader } from "./apple";
-import type { Day, Source } from "./recap";
+import type { Day } from "./recap";
 import { csvLimit, readTakeout, takeoutArchive } from "./takeout";
 
 // Slice reads keep both the input and each inflate operation bounded and yield
@@ -11,7 +11,7 @@ async function stream(file: File, size: number, push: (chunk: Uint8Array, final:
   }
 }
 
-export async function readImport(file: File): Promise<{ days: Day[]; source: Source }> {
+export async function readImport(file: File): Promise<{ days: Day[]; source: "Takeout" | "Apple Health" }> {
   if (/\.csv$/i.test(file.name)) {
     if (file.size > csvLimit) throw new Error("Choose the daily Google Fit summary CSV (up to 8 MB).");
     return { source: "Takeout", days: readTakeout(new Uint8Array(await file.arrayBuffer()), false) };

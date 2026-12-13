@@ -1,4 +1,7 @@
+import { drawScene, type Scene } from "./story-scenes";
+
 export type ArtCard = {
+  scene?: Scene;
   eyebrow: string;
   title: string;
   subtitle: string;
@@ -30,7 +33,7 @@ export const palette = [
 type Tone = (typeof palette)[number];
 type Context = CanvasRenderingContext2D;
 export type Design = {
-  layout: "Poster" | "Race bib" | "Receipt";
+  layout: "Story" | "Poster" | "Race bib" | "Receipt";
   tone: Tone;
   photo?: HTMLImageElement;
 };
@@ -276,13 +279,23 @@ async function context(canvas: HTMLCanvasElement, scale = 1) {
   return c;
 }
 
-export async function renderImage(canvas: HTMLCanvasElement, card: ArtCard,
-  design: Design = { layout: "Poster", tone: palette[0] }): Promise<File> {
-  const c = await context(canvas);
+export function drawStoryFrame(c: Context, card: ArtCard, progress: number) {
+  if (card.scene) return drawScene(c, card, card.scene, progress);
+  const design: Design = { layout:"Poster", tone:palette[0] };
   background(c, design);
-  if (design.layout === "Race bib") bib(c, card, design);
-  else if (design.layout === "Receipt") receipt(c, card, design);
-  else poster(c, card, design);
+  poster(c, card, design, progress);
+}
+
+export async function renderImage(canvas: HTMLCanvasElement, card: ArtCard,
+  design: Design = { layout: "Story", tone: palette[0] }): Promise<File> {
+  const c = await context(canvas);
+  if (design.layout === "Story") drawStoryFrame(c, card, 1);
+  else {
+    background(c, design);
+    if (design.layout === "Race bib") bib(c, card, design);
+    else if (design.layout === "Receipt") receipt(c, card, design);
+    else poster(c, card, design);
+  }
   return new Promise((resolve, reject) => canvas.toBlob(blob => {
     if (!blob) reject(new Error("Couldn’t create the image. Try again without a photo."));
     else resolve(new File([blob], "fit-wrapped.png", { type: "image/png" }));
@@ -334,18 +347,14 @@ export async function saveVideo(cards: ArtCard[], signal: AbortSignal,
 
   const seconds = 4;
   const fps = 30;
-  const colors = [0, 1, 3, 4, 2, 5, 7];
   function frame(index: number, progress: number) {
-    const tone = palette[colors[index % colors.length]];
-    const design: Design = { layout: "Poster", tone };
-    background(c, design);
-    poster(c, cards[index], design, progress);
+    drawStoryFrame(c, cards[index], progress);
     const w = 930 / cards.length;
     cards.forEach((_, i) => {
       const x = 75 + i * w;
       const length = w * 0.92;
-      rect(c, tone.text + "44", x, 1828, length, 9, 5);
-      if (i <= index) rect(c, tone.text, x, 1828, length * (i === index ? progress : 1), 9, 5);
+      rect(c, "#858596aa", x, 1850, length, 9, 5);
+      if (i <= index) rect(c, white, x, 1850, length * (i === index ? progress : 1), 9, 5);
     });
   }
 

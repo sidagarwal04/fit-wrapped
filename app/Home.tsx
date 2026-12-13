@@ -1,12 +1,16 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { ArrowRight, ChevronDown, CirclePlay, Earth, ExternalLink, FileUp, Image, LoaderCircle, LogOut, Menu, Play, Plus, ShieldCheck, Sparkles, Target, Upload, Users, X } from "lucide-react";
-import { demoHistory, YEAR, type Day, type Source } from "../lib/recap";
+import { demoDays, summarize, YEAR, type Day } from "../lib/recap";
+import { highlights } from "../lib/periods";
+import type { ArtCard } from "../lib/artwork";
 import { copy, languages } from "../lib/copy";
 import { Athlete, Brand, Google } from "./Brand";
 import Dashboard, { type Account, type Tab } from "./Dashboard";
 
+const Story = dynamic(() => import("./Story"));
 type Panel = "import" | "google" | "connecting" | "unlinked" | "loading" | "error" | "privacy" | "terms" | "how" | "data";
 const healthConnectHelp = "https://support.google.com/googlehealth/answer/14506680";
 const errors: Record<string,string> = {
@@ -21,6 +25,7 @@ const errors: Record<string,string> = {
 
 export default function Home({ configured }: { configured:boolean }) {
   const [account,setAccount] = useState<Account>();
+  const [demoCards,setDemoCards] = useState<ArtCard[]>();
   const [locale,setLocale] = useState("en");
   const [panel,setPanel] = useState<Panel>();
   const [year,setYear] = useState(YEAR);
@@ -51,22 +56,45 @@ export default function Home({ configured }: { configured:boolean }) {
       sessionStorage.setItem("fit-destination",destination.current);
     } catch { /* Storage may be unavailable. */ }
   }
-  function open(days:Day[],source:Source,tab:Tab,invitation?:string,autoplay=false) {
+  function open(days:Day[],source:Account["source"],tab:Tab,invitation?:string) {
     if (!days.length) return fail("empty");
-    setAccount({days, source, tab, invite:invitation, autoplay});
+    setAccount({days, source, tab, invite:invitation});
     setMenu(false);
     setPanel(undefined);
     window.scrollTo(0,0);
   }
-  function demo(tab:Tab="overview", autoplay=false) {
-    open(demoHistory(),"Demo",tab,undefined,autoplay);
+  function demo() {
+    const {cards} = highlights(summarize(demoDays())!,String(YEAR),locale,t);
+    // Include the demo label in the canvas itself, even on small screens.
+    setDemoCards(cards.map(card => ({...card,eyebrow:`${t.sample} · ${card.eyebrow}`})));
+    setPanel(undefined);
+    setMenu(false);
+  }
+  function startFromDemo(next:"google" | "import") {
+    setDemoCards(undefined);
+    setPanel(next);
   }
   function feature(tab:Tab) {
-    if (tab === "goals" || tab === "matchups") {
+    if (tab === "overview") return demo();
+    destination.current = tab;
+    if (tab === "workouts") return setPanel("data");
+    setAccount({days:[],source:"Local",tab,invite});
+    window.scrollTo(0,0);
+  }
+  function selectTab(tab:Tab) {
+    if (!account) return;
+    if (!account.days.length && (tab === "overview" || tab === "workouts")) {
       destination.current = tab;
-      setAccount({days:[],source:"Local",tab,invite});
-      window.scrollTo(0,0);
-    } else demo(tab,tab==="overview");
+      setPanel("data");
+      return;
+    }
+    setAccount({...account,tab});
+  }
+  function goHome() {
+    setMenu(false);
+    if (account) selectTab("overview");
+    else if (location.hash) history.replaceState(null,"",location.pathname + location.search);
+    window.scrollTo(0,0);
   }
   function exit() {
     setAccount(undefined);
@@ -127,11 +155,11 @@ export default function Home({ configured }: { configured:boolean }) {
   const google = <button className="action primary" onClick={() => setPanel("google")}><span className="g"><Google/></span>{t.google}</button>;
   const googleStart = `/api/google?start&year=${year}`;
   const upload = <button className="action" onClick={() => setPanel("import")}><Upload/>{t.upload}</button>;
-  const preview = <button className="action secondary" onClick={() => demo("overview",true)}><Play fill="currentColor"/>{t.demo}</button>;
+  const preview = <button className="action secondary" onClick={demo}><Play fill="currentColor"/>{t.demo}</button>;
   return <div className={account ? "app-mode" : "landing"}>
     <header className="topbar">
       <div className="shell">
-        <button className="logo" onClick={exit}><Brand/></button>
+        <button className="logo" onClick={goHome}><Brand/></button>
         {!account && <nav className={menu ? "open" : ""}>
           <button onClick={() => {setPanel("how"); setMenu(false);}}>{t.how}</button>
           <a href="#features" onClick={() => setMenu(false)}>{t.features}</a>
@@ -151,8 +179,8 @@ export default function Home({ configured }: { configured:boolean }) {
         </div>
       </div>
     </header>
-    {account ? <Dashboard key={account.source+account.days[0]?.date+account.days.length+account.tab} account={account} locale={locale}
-      change={tab => { destination.current=tab; setPanel("data"); }}/> :
+    {account ? <Dashboard key={account.source+account.days[0]?.date+account.days.length} account={account} locale={locale}
+      selectTab={selectTab} change={() => { destination.current=account.tab; setPanel("data"); }}/> :
       <main className="shell">
         {invite && <div className="invitation"><Users/>{t.joined}</div>}
         <section className="hero">
@@ -169,7 +197,7 @@ export default function Home({ configured }: { configured:boolean }) {
           <h2>{t.section}</h2>
           <div className="features">
             {features.map(({title,body,icon:Icon,tab},i) =>
-              <button key={tab} onClick={() => feature(tab)} title={tab==="overview" || tab==="workouts" ? t.demo : title}>
+              <button key={tab} onClick={() => feature(tab)} title={tab==="overview" ? t.demo : title}>
                 <i className={`tone tone-${i}`}><Icon size={24}/></i>
                 <ArrowRight size={19}/>
                 <strong>{title}</strong>
@@ -186,6 +214,15 @@ export default function Home({ configured }: { configured:boolean }) {
     <footer className="shell"><span>Fit Wrapped · Sid Agarwal</span>
       <button onClick={() => setPanel("privacy")}>{t.privacy}</button><button onClick={() => setPanel("terms")}>{t.terms}</button>
     </footer>
+    {demoCards && <Story cards={demoCards} t={t} close={() => setDemoCards(undefined)}
+      demoActions={<>
+        {configured && <button className="action primary" onClick={() => startFromDemo("google")}>
+          <span className="g"><Google/></span>{t.connect}
+        </button>}
+        <button className={configured ? "action" : "action primary"} onClick={() => startFromDemo("import")}>
+          <Upload/>{t.upload}
+        </button>
+      </>}/>}
     <dialog className="sheet" ref={dialog} aria-labelledby="panel-title"
       onCancel={e => {e.preventDefault(); if(!busy) setPanel(undefined);}}
       onKeyDown={e => {if (e.key === "Escape" && !busy) setPanel(undefined);}}

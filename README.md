@@ -22,7 +22,7 @@ npm run dev
 
 Open [localhost:3000](http://localhost:3000) and choose a starting point:
 
-- **Try demo** plays a story using two years of synthetic data. Close the story to explore the dashboard.
+- **Try demo** plays a labeled, view-only story using synthetic activity. Close it to return to the homepage, or connect Google Health or import a file to create your own wrap. The demo never populates the dashboard or offers customization or downloads.
 - **Import data** reads Google Fit Takeout or Apple Health exports in your browser. No credentials or Google Health profile are required.
 - **Continue with Google** requests one year of data through Google Health. This optional integration requires the setup below.
 
@@ -47,12 +47,13 @@ The server uses OAuth authorization code flow with PKCE, a state check and tempo
 
 - At [Takeout](https://takeout.google.com/), deselect all, select **Fit** only, and create a ZIP export. Choose the ZIP for daily data and available JSON/TCX sessions. Alternatively use the English `Daily activity metrics.csv` summary (up to 8 MB). Expected columns: `Date` (`YYYY-MM-DD`), `Step count`, optionally `Distance (m)` and `Move Minutes count`. A daily CSV cannot reconstruct individual workouts. Google Health/Fitbit archives are different.
 - Apple Health: **Profile → Export All Health Data**, then choose the ZIP or `export.xml`. Files are processed locally in chunks. Overlapping device samples are reconciled approximately; totals may differ from Health. No direct HealthKit connection.
-- Week, month, year and all-time views cover the loaded data only. Open a recorded workout or customize a story page to select a layout, background, color and stats. PNG and native file sharing depend on browser support; video requires canvas capture and MediaRecorder. Keep the tab visible during export. Video uses animated poster layouts, without music.
+- Week, month, year and all-time views cover the loaded data only. Each story uses an animated illustration specific to its metric. The calendar and weekday bars use your selected activity. Reduced-motion mode starts paused with completed illustrations.
+- Save the illustrated story as a PNG or choose **Customize** to hide stats or switch to a poster, race bib or receipt with custom colors and photos. Video uses the same animated scenes without music. It requires canvas capture and MediaRecorder; keep the tab visible during export.
 - The manifest declares shortcuts to steps, workouts, goals and matchups for supporting installed browsers. They are not native iOS widgets. The interface includes 11 languages; legal notices, some error text and uncommon activity names remain in English.
 
 ## Goals and matchups
 
-- [Goals](http://localhost:3000/?view=goals) stay local by default, with separate demo targets. Export/import JSON or enable optional cross-device sync. Treat the pairing code like a password: holders can read, change or delete the synced goals. Sync shares only targets and activity labels, not activity history. Disconnecting locally is distinct from deleting the server copy.
+- [Goals](http://localhost:3000/?view=goals) stay local by default. Export/import JSON or enable optional cross-device sync. Treat the pairing code like a password: holders can read, change or delete the synced goals. Sync shares only targets and activity labels, not activity history. Disconnecting locally is distinct from deleting the server copy.
 - [Matchups](http://localhost:3000/?view=matchups) use invitation links and a browser membership cookie, not Google identity. Participants explicitly submit an aggregate score before a round ends. Standings use UTC dates, and refresh while open. Scores are self-reported, not independently verified. Demo scores cannot be submitted. Leave or delete a matchup before clearing the membership cookie to remove your records.
 - For cross-device use, everyone must reach the same HTTPS origin. The app uses a **single Node server with persistent writable `.fit-data/` storage** for challenges and synced goals. Keep it private, outside any static asset directory. Replace the filesystem store with a shared transactional database before using ephemeral/serverless or multi-host deployments.
 

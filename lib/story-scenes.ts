@@ -1,0 +1,557 @@
+import type { ArtCard } from "./artwork";
+import type { Recap } from "./recap";
+
+// Scene identity follows the metric, even when a source skips half the deck.
+export type Scene =
+  | { kind: "steps" | "distance" | "best" | "streak" | "workouts" | "time" | "energy" | "summary" }
+  | { kind: "month"; daily: (number | null)[]; offset: number }
+  | { kind: "weekday"; means: number[]; labels: string[]; top: number }
+  | { kind: "style"; style: Recap["personality"] };
+
+type C = CanvasRenderingContext2D;
+type Paint = string | CanvasGradient;
+const tau = 2 * Math.PI;
+const black = "#12102a", paper = "#fff9e9", lime = "#d6ff3f", pink = "#ff74bb", gold = "#ffd635";
+const wave = (p: number) => Math.sin(tau * p);
+const ease = (p: number) => 1 - (1 - Math.min(1, Math.max(0, p))) ** 3;
+
+function gradient(c: C, from: number, to: number, ...colors: string[]) {
+  const g = c.createLinearGradient(0, from, 0, to);
+  colors.forEach((color, i) => g.addColorStop(i / (colors.length - 1), color));
+  return g;
+}
+
+function box(c: C, color: Paint, x: number, y: number, w: number, h: number, r = 0) {
+  c.fillStyle = color;
+  if (!r) return c.fillRect(x, y, w, h);
+  c.beginPath();
+  c.roundRect(x, y, w, h, r);
+  c.fill();
+}
+
+function disc(c: C, color: Paint, x: number, y: number, r: number) {
+  c.fillStyle = color;
+  c.beginPath();
+  c.arc(x, y, r, 0, tau);
+  c.fill();
+}
+
+// Only fixed illustration outlines are cached. Animated geometry is drawn directly.
+const paths = new Map<string, Path2D>();
+function shape(c: C, d: string, fill: Paint | null, stroke?: string, width = 12) {
+  let path = paths.get(d);
+  if (!path) {
+    path = new Path2D(d);
+    paths.set(d, path);
+  }
+  if (fill) { c.fillStyle = fill; c.fill(path); }
+  if (stroke) { c.strokeStyle = stroke; c.lineWidth = width; c.stroke(path); }
+}
+
+function star(c: C, color: Paint, x: number, y: number, r: number, points = 4, ratio = .26, angle = 0) {
+  c.fillStyle = color;
+  c.beginPath();
+  for (let i = 0; i < points * 2; i++) {
+    const a = angle + i * Math.PI / points;
+    const size = i % 2 ? r * ratio : r;
+    c.lineTo(x + Math.sin(a) * size, y - Math.cos(a) * size);
+  }
+  c.closePath();
+  c.fill();
+}
+
+function label(c: C, value: string, y: number, size: number, color: string,
+  max = 940, x = 540, weight = 900, align: CanvasTextAlign = "center") {
+  c.font = `${weight} ${size}px "Outfit Variable", sans-serif`;
+  c.textAlign = align;
+  c.textBaseline = "middle";
+  c.fillStyle = color;
+  c.fillText(value, x, y, max);
+}
+
+function header(c: C, card: ArtCard, color: string) {
+  c.save();
+  c.translate(72, 95);
+  c.transform(1, 0, -.36, 1, 0, 0);
+  for (let i = 0; i < 3; i++) box(c, color, i * 19, -19, 13, 38);
+  c.restore();
+  label(c, "Fit Wrapped", 95, 45, color, 285, 144, 800, "left");
+  label(c, card.eyebrow, 96, 41, color, 535, 1010, 650, "right");
+}
+
+function stats(c: C, card: ArtCard, y: number, color: string, accent = color) {
+  if (!card.stats.length) return;
+  const width = 950 / card.stats.length;
+  card.stats.forEach(({ value, label: name }, i) => {
+    const x = 65 + (i + .5) * width;
+    if (i) box(c, color + "70", x - width / 2, y - 53, 3, 118);
+    label(c, value, y - 24, 75, accent, width - 36, x, 800);
+    label(c, name, y + 51, 39, color, width - 32, x, 550);
+  });
+}
+
+function ribbon(c: C, y: number, angle: number, bg: string, fg: string, value: string) {
+  c.save();
+  c.translate(540, y);
+  c.rotate(angle);
+  box(c, bg, -650, -82, 1300, 164);
+  for (const side of [-1, 1]) star(c, fg, side * 444, 0, 47, 8, .48);
+  label(c, value, 0, 92, fg, 746, 0);
+  c.restore();
+}
+
+function confetti(c: C, p: number, colors: string[]) {
+  for (let i = 0; i < 58; i++) {
+    c.save();
+    c.translate((i * 397) % 1100 + wave(p + i * .17) * 52, (i * 211 + p * 960) % 1920);
+    c.rotate(i * 1.4 + tau * p);
+    const color = colors[i % colors.length];
+    if (i % 5) box(c, color, -9, -22, 18, 44, 3);
+    else star(c, color, 0, 0, 39);
+    c.restore();
+  }
+}
+
+function steps(c: C, card: ArtCard, p: number) {
+  box(c, gradient(c, 0, 1920, "#243cff", "#455dff", "#1919a4"), 0, 0, 1080, 1920);
+  header(c, card, paper);
+  c.save();
+  c.translate(540, 415);
+  c.transform(1, -.075, -.18, 1, 0, 0);
+  label(c, card.title, 14, 241, black, 963, 0);
+  label(c, card.title, -4, 241, lime, 963, 0);
+  label(c, card.subtitle.toUpperCase(), 188, 96, paper, 800, 0);
+  c.restore();
+  c.save();
+  c.translate(540, 1060);
+  c.rotate(-.35);
+  // Track lanes and speed lines behind the flying shoe.
+  for (let i = -3; i <= 3; i++) {
+    box(c, "#ffffff45", -780, i * 91, 1560, 4);
+    box(c, [lime,pink,paper][(i+3)%3], 820 - (p * 3200 + (i+3) * 612) % 2100, i * 91 - 8, 380, 19, 10);
+  }
+  c.translate(-440 - (1 - ease(p * 5)) * 560, -245 + 25 * wave(2*p));
+  c.rotate(.045 * wave(2*p));
+  shape(c, "M95 156 Q15 50 87 42 L147 130", pink, black, 15);
+  shape(c, "M24 339 L83 130 Q94 80 142 121 Q233 193 302 108 L327 48 Q351 10 397 46 L628 238 Q666 266 768 272 Q863 283 870 370 L655 441 L85 419Z", paper, black, 18);
+  shape(c, "M74 159 Q194 251 309 147 L453 292 L298 363 L23 345Z", lime, black);
+  shape(c, "M40 263 L108 243 L198 341 L72 364 L17 335Z", "#3946ff", black);
+  shape(c, "M448 111 L638 245 L738 276 L621 355 L422 286Z", pink, black);
+  shape(c, "M122 299 L394 165 L340 259 L563 226 L267 384 L326 285Z", "#ff543b", black, 13);
+  shape(c, "M18 333 C191 308 420 432 663 319 Q807 250 865 338 Q926 401 791 455 Q581 533 255 453 L33 430 Q-4 407 18 333Z", paper, black, 18);
+  shape(c, "M20 392 Q422 430 563 446 Q810 426 883 361 Q912 442 755 478 Q600 524 272 462 L28 439Z", lime, black, 14);
+  for (let i = 0; i < 5; i++) {
+    const x = 356 + i * 43, y = 102 + i * 32;
+    disc(c, black, x, y, 17);
+    c.save();
+    c.translate(x, y);
+    c.rotate(-.86);
+    box(c, black, -11,-17,111,34,17);
+    box(c, paper,-4,-9,94,18,9);
+    c.restore();
+  }
+  c.restore();
+  star(c, paper, 142, 806, 73 + 12 * wave(3*p));
+  star(c, lime, 915, 1260, 100, 4, .2, .15);
+  star(c, pink, 855, 1390, 43);
+  for (let i = 0; i < 2; i++) box(c, paper, 70, 1530 + i * 13, 940, 4);
+  stats(c, card, 1670, paper, lime);
+}
+
+function distance(c: C, card: ArtCard, p: number) {
+  box(c, gradient(c, 0, 1160, "#140f42", "#52209c", "#e74598", "#ff964d"), 0, 0, 1080, 1920);
+  for (let i = 1; i <= 66; i++) {
+    const x = i * 233 % 1080, y = i * 167 % 850;
+    if (y < 540 && x > 70 && x < 1010) continue;
+    star(c, paper, x, y, (i%6 ? 5 : 23) * (1 + .35 * wave(i*.23 + p*2)));
+  }
+  header(c, card, paper);
+  label(c, card.subtitle.toUpperCase(), 266, 70, "#ffc088", 908);
+  label(c, card.title, 428, 189, paper);
+  const y = 944 + 180 * (1 - ease(3*p));
+  c.save();
+  c.beginPath();
+  c.arc(540, y, 334, 0, tau);
+  c.clip();
+  const sun = gradient(c, y-334, y+180, "#fff99a", "#ff944d", "#ff406f");
+  box(c, sun, 200, y-340, 680, 228);
+  for (let i = 0; i < 10; i++) box(c, sun, 200, y-109+i*43, 680, 40-i*3);
+  c.restore();
+  shape(c, "M0 812 L138 950 L209 911 L416 1092 L593 1070 L813 890 L854 922 L1080 733 V1260 H0Z", "#8c377f");
+  shape(c, "M0 894 L214 1028 L275 1000 L478 1119 H616 L780 1013 L846 1046 L1080 901 V1440 H0Z", "#502171");
+  shape(c, "M0 1044 L294 1119 L505 1136 L803 1109 L1080 1010 V1920 H0Z", gradient(c, 1060, 1700, "#291659", "#120f33"));
+  // Foreshortened bends, with the center line travelling towards the viewer.
+  const road = (t: number) => 540 + 135 * Math.sin(t * 8.8) * Math.sin(Math.PI * t);
+  const depth = (t: number) => 1135 + 465*t*t;
+  for (const [extra, color] of [[1.12,"#ff6296"],[1.06,"#ffd594"],[1,"#352660"]] as const) {
+    c.beginPath();
+    for (const side of [-1,1]) for (let i = 0; i <= 64; i++) {
+      const t = side === -1 ? i/64 : 1-i/64;
+      c.lineTo(road(t)+side*extra*(6+346*t*t), depth(t));
+    }
+    c.fillStyle = color;
+    c.fill();
+  }
+  for (let i = 0; i < 14; i++) {
+    const t = ((i + p*10) % 14)/14, to = Math.min(1,t+.035);
+    c.lineWidth = 2 + 18*t*t;
+    c.strokeStyle = paper;
+    c.beginPath();
+    c.moveTo(road(t),depth(t));
+    c.lineTo(road(to),depth(to));
+    c.stroke();
+  }
+  box(c, gradient(c, 1450, 1600, "#120f3300", "#120f33"), 0, 1450, 1080, 470);
+  stats(c, card, 1687, paper, "#ffce8b");
+}
+
+function best(c: C, card: ArtCard, p: number) {
+  box(c, "#ffcb1a", 0, 0, 1080, 1920);
+  star(c, "#ffdf54", 540, 680, 1620, 29, .12, .16*p);
+  confetti(c, p, ["#ff6c4e", "#623aff", paper, "#12b58e"]);
+  box(c, gold, 0, 0, 1080, 158);
+  header(c, card, black);
+  c.save();
+  c.translate(540, 635 + 45*wave(p));
+  const scale = .68 + .32*ease(5*p);
+  c.scale(scale,scale);
+  c.rotate(.1*wave(p*2)-.07);
+  const metal = c.createLinearGradient(-257, 0, 257, 0);
+  ["#ff9013","#fff485","#fffde6","#ffc600","#ff9200","#ffeb75"].forEach((v,i)=>metal.addColorStop(i/5,v));
+  const handles = "M-208 -199 H-365 Q-384 59 -145 55 M208 -199 H365 Q384 59 145 55";
+  shape(c, handles, null, black, 80);
+  shape(c, handles, null, paper, 50);
+  shape(c, "M-48 85 H48 Q21 220 155 235 L169 271 H-169 L-155 235 Q-21 220 -48 85Z", metal, black, 18);
+  shape(c, "M-255 -270 H255 Q241 142 0 142 Q-241 142 -255 -270Z", metal, black, 19);
+  box(c, black, -286,-306,572,79,38);
+  box(c, metal, -268,-290,536,46,23);
+  star(c, black, 0,-66,131,5,.5);
+  star(c, "#ff9734", 0,-66,92,5,.5);
+  box(c, black,-202,253,404,112,20);
+  box(c, gold,-96,274,192,66,8);
+  label(c,"#1",307,58,black,135,0);
+  c.restore();
+  star(c, "#ffffff", 799, 330, 114 + wave(3*p)*28);
+  star(c, paper, 185, 909, 73);
+  ribbon(c, 1200, -.063, black, gold, card.subtitle);
+  box(c, paper, 0, 1337, 1080, 583);
+  label(c, card.title, 1454, 124, black);
+  box(c, black, 85, 1560, 910, 4);
+  stats(c, card, 1680, black, "#6336ca");
+}
+
+function month(c: C, card: ArtCard, scene: Extract<Scene,{kind:"month"}>, p: number) {
+  box(c, "#ff93c4", 0, 0, 1080, 1920);
+  for (let i = -2; i < 13; i++) {
+    c.save();
+    c.translate(i*145 + p*145, 170);
+    c.rotate(.31);
+    box(c, "#ffabd1", 0, 0, 66, 1950);
+    c.restore();
+  }
+  header(c, card, black);
+  label(c, card.title, 364, 155, black);
+  c.save();
+  c.translate(540, 998 + 96*(1-ease(p*5)));
+  c.rotate(-.09 + .04*wave(p));
+  box(c, black,-421,-427,890,926,55);
+  box(c, black,-445,-461,890,926,55);
+  box(c, paper,-430,-446,860,896,39);
+  box(c, "#ff4a4d",-430,-446,860,160,39);
+  box(c, "#ff4a4d",-430,-394,860,115);
+  for (let i = -3; i <= 3; i++) {
+    disc(c, black,i*111,-362,36);
+    box(c, black,i*111-22,-512,44,163,22);
+    box(c, paper,i*111-12,-502,17,130,9);
+  }
+  const peak = Math.max(...scene.daily.map(v => v ?? 0));
+  const rows = Math.ceil((scene.offset+scene.daily.length)/7);
+  scene.daily.forEach((v, i) => {
+    const slot = scene.offset+i, x = ((slot%7)-3)*113;
+    const y = -251 + (Math.floor(slot/7)+.5)*665/rows;
+    const radius = 50 * ease(6*p - i*.058);
+    if (v === peak) star(c, gold, x,y,1.28*radius,10,.77,p);
+    else if (v != null && v > 0) disc(c, v >= peak*.65 ? "#fa669c" : "#ffd1e1", x,y, radius * (.62+.38*v/peak));
+    label(c, String(i+1), y, 44, v == null ? "#a99fa6" : black, 80, x, 730);
+  });
+  c.restore();
+  star(c, paper, 116, 548, 96, 4, .23, .15);
+  star(c, gold, 944, 1364, 92, 7, .48, p*.5);
+  ribbon(c, 1675, .055, "#6024bc", paper, card.subtitle);
+}
+
+function weekday(c: C, card: ArtCard, scene: Extract<Scene,{kind:"weekday"}>, p: number) {
+  const mint = "#67ffc7";
+  box(c, "#081925", 0, 0, 1080, 1920);
+  header(c, card, mint);
+  label(c, card.title, 357, 190, mint);
+  label(c, card.subtitle, 531, 75, paper);
+  const peak = scene.means[scene.top];
+  for (let i = 0; i < 7; i++) {
+    const x = 144 + i*132;
+    const height = (scene.means[i]/Math.max(1,peak))*591*ease(p*4-i*.13);
+    const color = i === scene.top ? lime : [mint,"#40b3ff","#9083ff"][i%3];
+    for (let j=0;j<17;j++) {
+      const h = Math.min(28, Math.max(0, height - j*35));
+      box(c, "#163648", x-52, 1280-j*35, 104, 28, 6);
+      if (h) box(c, color, x-52, 1308-j*35-h, 104, h, 6);
+    }
+    if (i === scene.top) {
+      star(c, lime, x, 1253-height+9*wave(3*p), 47, 5, .5);
+      disc(c, lime,x,1401,54);
+    }
+    label(c, scene.labels[i], 1401, 53, i === scene.top ? black : paper, 95,x,780);
+  }
+  for (let i=0;i<96;i++) {
+    const h = 18 + 50 * Math.abs(wave(i*.045+p*2)*wave(i*.014+p));
+    box(c, mint, 64+i*10, 1540-h/2, 5,h,3);
+  }
+  stats(c, card, 1696, paper, mint);
+}
+
+function streak(c: C, card: ArtCard, p: number) {
+  box(c, gradient(c, 0, 1920, "#1a1026","#5b1223","#ee3918"), 0,0,1080,1920);
+  header(c, card, paper);
+  for (let i=0;i<60;i++) {
+    const x = (i*307)%1080 + wave(2*p+i*.1)*36;
+    const y = 1220 - (i*413+p*1040)%1040;
+    box(c, i%2 ? "#ff6040" : "#ffb740", x,y, 7+i%9, 15+i%34,8);
+  }
+  c.save();
+  c.translate(540,1073);
+  c.scale(.95+.04*wave(3*p), .93+.07*wave(4*p+.5));
+  shape(c, "M0 0 C-322 0 -511 -257 -310 -574 Q-283 -414 -198 -427 C-272 -673 68 -752 -19 -951 Q244 -864 209 -488 Q342 -536 330 -661 C531 -255 357 0 0 0", "#ff4824", "#ff8251", 14);
+  shape(c, "M0 -15 C-270 -10 -365 -268 -206 -384 Q-181 -298 -115 -279 C-199 -557 113 -554 54 -755 Q199 -623 137 -307 Q230 -316 256 -451 C360 -230 249 -22 0 -15", gold);
+  shape(c, "M0 -26 Q-228 -53 -130 -263 Q-57 -224 2 -453 Q67 -413 103 -229 Q131 -240 162 -292 Q235 -56 0 -26", "#fff693");
+  // A tiny, determined face.
+  for (const side of [-1,1]) {
+    c.save();
+    c.translate(side*103,-248);
+    c.rotate(side*.16);
+    box(c, black,-23,-44,46,88,23);
+    disc(c, paper,-6,-19,9);
+    c.restore();
+  }
+  shape(c, "M-46 -189 Q0 -121 46 -189", null, black, 19);
+  c.restore();
+  label(c, card.title, 1250, 215, "#601a2b");
+  label(c, card.title, 1236, 215, paper);
+  label(c, card.subtitle.toUpperCase(), 1426, 78, "#fff889");
+  box(c,"#280f20",0,1540,1080,380);
+  stats(c, card, 1660, paper, "#ff9955");
+}
+
+function workouts(c: C, card: ArtCard, p: number) {
+  box(c, "#bc98ff",0,0,1080,1920);
+  c.save();
+  c.beginPath();
+  c.rect(0,163,1080,1330);
+  c.clip();
+  for (let i=0;i<27;i++) for (let j=0;j<26;j++) {
+    disc(c, "#9465ec",i*42,200+j*45,3+j*.25);
+  }
+  const y = 720;
+  star(c, black,540,y,780,15,.46,.15*p);
+  star(c, gold,540,y,730,15,.46,.15*p);
+  star(c, paper,540,y,545,11,.61,-.19*p);
+  c.restore();
+  header(c, card, black);
+  c.save();
+  c.translate(540,y + 46*wave(2*p));
+  c.rotate(-.27 + .11*wave(2*p));
+  const scale = .75+.25*ease(5*p);
+  c.scale(scale,scale);
+  box(c, black,-480,-80,960,160,30);
+  box(c, "#a2adff",-465,-60,930,120,19);
+  box(c, paper,-461,-52,922,39,12);
+  for (const side of [-1,1]) {
+    c.save();
+    c.scale(side,1);
+    for (const [x,h] of [[310,184],[182,252]]) {
+      box(c, black,x,-h,134,2*h,40);
+      box(c, "#4733cb",x+15,15-h,104,2*h-30,27);
+      box(c, "#7760ff",x+15,15-h,77,2*h-67,27);
+      box(c, paper,x+27,35-h,30,92,15);
+    }
+    c.restore();
+  }
+  box(c, black,-189,-167,378,334,63);
+  label(c, card.title, -4, 194, paper, 335, 0);
+  c.restore();
+  star(c, paper, 186,394,79);
+  star(c, paper, 882,1007,90);
+  ribbon(c, 1321,-.095,black,paper,card.subtitle.toUpperCase());
+  stats(c,card,1644,black);
+}
+
+function time(c: C, card: ArtCard, p: number) {
+  box(c, lime,0,0,1080,1920);
+  header(c,card,black);
+  label(c,card.subtitle.toUpperCase(),290,102,black);
+  c.save();
+  c.translate(540,997);
+  c.rotate(-.17);
+  box(c,black,-60,-520,120,144);
+  box(c,black,-121,-572,242,108,32);
+  box(c,"#7566ff",-104,-556,208,71,17);
+  for (const side of [-1,1]) {
+    c.save();
+    c.rotate(side*.76);
+    box(c,black,-78,-494,156,127,25);
+    box(c,pink,-60,-476,120,60,12);
+    c.restore();
+  }
+  disc(c,black,0,34,448);
+  disc(c,black,0,0,448);
+  disc(c,paper,0,0,429);
+  disc(c,black,0,0,403);
+  for (let i=0;i<60;i++) {
+    const major = i%5===0;
+    box(c,major ? lime : paper,major ? -8 : -4,-377,major ? 16 : 8,major ? 50 : 23,5);
+    c.rotate(tau/60);
+  }
+  c.rotate(.17);
+  c.save();
+  c.rotate(tau*(p*2+.12));
+  box(c,"#ff614f",-10,-359,20,453,10);
+  c.restore();
+  box(c,"#7361ff",-377,-124,754,248,53);
+  label(c,card.title,0,154,paper,713,0);
+  c.restore();
+  stats(c,card,1660,black);
+}
+
+function energy(c: C, card: ArtCard, p: number) {
+  box(c,gradient(c,0,1920,"#241250","#6819cf","#151246"),0,0,1080,1920);
+  header(c,card,paper);
+  for (let i=0;i<19;i++) {
+    c.save();
+    c.translate(540,827);
+    c.rotate(i*tau/19 + .15*p);
+    c.scale(1,.71 + wave(i*.34+p*2)*.14);
+    shape(c,"M0 100 L-48 366 L37 331 L-19 649 L81 294 L-12 327Z","#9b7aff");
+    c.restore();
+  }
+  c.save();
+  c.translate(0,40*wave(p*2));
+  shape(c,"M560 298 L213 906 H491 L347 1314 L875 664 H609 L799 298Z",gold,black,32);
+  shape(c,"M579 330 L274 874 H342 L619 330Z",paper);
+  c.restore();
+  star(c,paper,844,474,85);
+  star(c,paper,199,1099,66);
+  label(c,card.title,1477,176,paper);
+  label(c,card.subtitle,1666,89,gold);
+}
+
+function style(c: C, card: ArtCard, scene: Extract<Scene,{kind:"style"}>, p: number) {
+  const foil = gradient(c,0,1920,"#9490ff","#96fff6","#fbe3fc","#ff95ce","#a394fa");
+  box(c,foil,0,0,1080,1920);
+  header(c,card,black);
+  c.save();
+  c.translate(540,878);
+  c.rotate(.045*wave(p)-.045);
+  box(c,black,-435,-623,922,1324,68);
+  box(c,black,-461,-652,922,1324,68);
+  box(c,paper,-444,-635,888,1290,53);
+  box(c,black,-416,-607,832,890,38);
+  for (let i=0;i<34;i++) {
+    star(c, [pink,paper,"#83f7ff"][i%3], (i*173)%768-384, (i*301)%775-538, 14+10*wave(p*2+i*.35));
+  }
+  c.save();
+  c.translate(0,-164+18*wave(2*p));
+  c.rotate(.12*wave(p));
+  switch (scene.style) {
+    case "Weekend Warrior":
+      for(let i=0;i<12;i++) {
+        disc(c,pink,0,-236,115);
+        c.rotate(tau/12);
+      }
+      disc(c,gold,0,0,222);
+      break;
+    case "Streak Machine":
+      box(c,"#bcc7ff",-14,-341,28,153);
+      disc(c,pink,0,-358,52);
+      box(c,"#7866ff",-358,-90,716,181,62);
+      box(c,"#b7eaff",-285,-245,570,508,112);
+      break;
+    case "Burst Runner":
+      star(c,"#ff7856",0,0,384,12,.69);
+      break;
+    case "Distance Hero":
+      star(c,lime,0,0,407,5,.55);
+      break;
+    case "Steady Strider":
+      star(c,gold,0,0,353,20,.8);
+      break;
+  }
+  // A wraparound visor, with reflections that sweep as the card tilts.
+  shape(c,"M-229 -83 H229 L207 17 Q198 87 112 83 Q37 82 24 11 L0 -11 L-24 11 Q-37 82 -112 83 Q-198 87 -207 17Z",black);
+  for (const x of [-147,92]) {
+    c.save();
+    c.translate(x+12*wave(p),-56);
+    c.transform(1,0,-.42,1,0,0);
+    box(c,paper,0,0,21,90);
+    box(c,paper,35,0,10,90);
+    c.restore();
+  }
+  shape(c,"M-83 118 Q0 188 87 106",null,black,22);
+  c.restore();
+  label(c,card.title,426,118,black,820,0);
+  label(c,card.subtitle,557,55,black,766,0,620);
+  c.restore();
+  star(c,paper,103,479,98);
+  star(c,paper,941,1396,85);
+  stats(c,card,1688,black);
+}
+
+function summary(c: C, card: ArtCard, p: number) {
+  box(c,black,0,0,1080,1920);
+  header(c,card,paper);
+  c.save();
+  c.beginPath();
+  c.rect(0,154,1080,540);
+  c.clip();
+  confetti(c,p,[lime,pink,gold,"#8273ff","#53f5dc"]);
+  c.restore();
+  label(c,card.title,384,245,paper,932);
+  ribbon(c,625,-.064,lime,black,card.subtitle);
+  const rows = Math.ceil(card.stats.length/2);
+  const h = Math.min(448,920/Math.max(1,rows));
+  const colors = ["#a997ff","#ff93c9","#55e5d8",gold,lime,"#ff835e"];
+  card.stats.forEach(({label: name,value},i) => {
+    const solo = i%2===0 && i===card.stats.length-1;
+    const x = solo ? 540 : 301 + (i%2)*478;
+    const y = 1270 + (Math.floor(i/2) - (rows-1)/2)*h;
+    const w = solo ? 936 : 458;
+    c.save();
+    c.translate(x,y+80*(1-ease(5*p-i*.18)));
+    box(c,colors[i],-w/2,10-h/2,w,h-20,46);
+    label(c,value,-29,104,black,w-52,0);
+    label(c,name,67,45,black,w-54,0,580);
+    c.restore();
+  });
+  for (let i=-1;i<31;i++) {
+    box(c,paper,(i+2*p)*36,1760 + (i%2 ? 36 : 0),36,36);
+  }
+}
+
+/** Draw at a normalized time. The player, still image and video share the same coordinates. */
+export function drawScene(c: C, card: ArtCard, scene: Scene, progress: number) {
+  c.save();
+  c.lineCap = "round";
+  c.lineJoin = "round";
+  switch (scene.kind) {
+    case "steps": steps(c,card,progress); break;
+    case "distance": distance(c,card,progress); break;
+    case "best": best(c,card,progress); break;
+    case "month": month(c,card,scene,progress); break;
+    case "weekday": weekday(c,card,scene,progress); break;
+    case "streak": streak(c,card,progress); break;
+    case "workouts": workouts(c,card,progress); break;
+    case "time": time(c,card,progress); break;
+    case "energy": energy(c,card,progress); break;
+    case "style": style(c,card,scene,progress); break;
+    case "summary": summary(c,card,progress); break;
+  }
+  c.restore();
+}

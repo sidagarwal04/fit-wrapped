@@ -33,7 +33,31 @@ test("all-time groups by distinct year and workout-only views don't invent daily
   assert.equal(metrics[0].value,undefined);
   assert.equal(metrics[3].value,"1");
   assert.equal(cards[0].subtitle,t.workouts);
+  assert.deepEqual(cards.map(c => c.scene?.kind), ["workouts", "summary"]);
   assert.ok(!cards.some(c => c.subtitle === t.steps));
+});
+
+test("calendar and weekday scenes use the selected days, preserving gaps and real zeros", () => {
+  const input = [
+    {date:"2024-01-31",steps:1},
+    {date:"2024-02-01",steps:0},
+    ...Array.from({length: 5}, (_,i)=>({date:`2024-02-0${i+2}`,steps:100})),
+    {date:"2024-02-29",steps:24000},
+  ];
+  const data = summarize(input,{from:"2024-01-01", to:"2024-12-31"})!;
+  const {cards} = highlights(data,"2024","en",t);
+  const month = cards.find(c => c.scene?.kind === "month")?.scene;
+  assert.ok(month?.kind === "month");
+  assert.equal(month.offset, 4);
+  assert.equal(month.daily.length, 29);
+  assert.equal(month.daily[0], 0);
+  assert.equal(month.daily[6], null);
+  assert.equal(month.daily.at(-1), 24000);
+  const week = cards.find(c=>c.scene?.kind === "weekday")?.scene;
+  assert.ok(week?.kind === "weekday");
+  assert.equal(week.top, 4);
+  assert.equal(week.means[4], 12000);
+  assert.equal(week.labels[4], "T");
 });
 
 test("localized annual and monthly stories always finish with a summary", () => {
@@ -45,6 +69,10 @@ test("localized annual and monthly stories always finish with a summary", () => 
       const period = periods(history,unit,locale,labels)[0];
       const data = summarize(history,period)!;
       const {cards} = highlights(data,period.label,locale,labels);
+      assert.deepEqual(cards.map(c=>c.scene?.kind), [
+        "steps","distance","best",...(unit==="year" ? ["month"] : []),
+        "weekday","streak","workouts","time","style","summary",
+      ]);
       assert.equal(cards.at(-1)?.eyebrow,labels.finished);
       assert.equal(cards.at(-1)?.title,period.label);
       assert.ok(cards.every(c => c.title && c.eyebrow && c.subtitle));
