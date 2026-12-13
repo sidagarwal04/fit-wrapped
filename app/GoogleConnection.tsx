@@ -8,7 +8,7 @@ type Props = {
   disclosure?: string;
   unlinked: boolean;
   onGoogle: () => void;
-  onImport: () => void;
+  onImport?: () => void;
 };
 
 export default function GoogleConnection({ t, configured, disclosure, unlinked, onGoogle, onImport }: Props) {
@@ -43,6 +43,6 @@ export default function GoogleConnection({ t, configured, disclosure, unlinked, 
       <a className={`action ${unlinked ? "secondary" : "primary"}`} href="/api/google?start" onClick={onGoogle}>
         <span className="g"><Google/></span>{unlinked ? t.retry : t.google}
       </a> : <p className="notice">{t.setup}</p>}
-    <button className="fit-import" onClick={onImport}>(<span>{t.importFit}</span>)</button>
+    {onImport && <button className="fit-import" onClick={onImport}>(<span>{t.importFit}</span>)</button>}
   </>;
 }

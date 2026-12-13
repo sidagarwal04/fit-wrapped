@@ -4,15 +4,17 @@ import { copy } from "../lib/copy";
 import type { Source } from "../lib/recap";
 import { recoveryCopy } from "../lib/recovery-copy";
 
-type Option = "import" | "google" | "recovery" | "privacy";
+type Option = "apple" | "google" | "recovery" | "privacy";
 
-export default function DashboardOptions({ locale, source, configured, canRecover, onSelect }: {
-  locale:string; source:Source; configured:boolean; canRecover:boolean; onSelect:(option:Option)=>void;
+export default function DashboardOptions({ locale, source, configured, reconnect, canRecover, onSelect }: {
+  locale:string; source:Source; configured:boolean; reconnect:boolean; canRecover:boolean; onSelect:(option:Option)=>void;
 }) {
   const t = copy(locale);
-  const actions: [Option, string, LucideIcon][] = [["import", t.upload, Upload]];
+  const actions: [Option, string, LucideIcon][] = [["apple", t.importApple, Upload]];
   if (configured && (source === "Takeout" || source === "Apple Health")) {
     actions.push(["google", t.connect, Link2]);
+  } else if (configured && reconnect) {
+    actions.push(["google", t.reconnect, Link2]);
   }
   if (canRecover) actions.push(["recovery", recoveryCopy(locale).title, History]);
   actions.push(["privacy", t.privacy, ShieldCheck]);

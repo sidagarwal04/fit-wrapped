@@ -8,9 +8,10 @@ import { privacyCopy } from "../app/privacy-copy";
 import { copy, languages } from "../lib/copy";
 import { faq } from "../lib/faq";
 import { coverageGap, mergeFitDays } from "../lib/fit-recovery";
-import { recoverFitZip } from "../lib/import";
+import { FileAccessError, readFitZip, recoverFitZip } from "../lib/import";
 import { DAY, iso, summarize, type Day } from "../lib/recap";
 import { recoveryCopy } from "../lib/recovery-copy";
+import { csvLimit, FitEntryTooLarge } from "../lib/takeout";
 
 const today = "2026-12-13";
 const health = "Google Health";
@@ -101,6 +102,25 @@ test("failure, unsupported files, cancellation and no matches never alter the Go
   assert.deepEqual(partial, original);
 });
 
+test("older abort signals still allow local recovery and stop cancelled reads", async () => {
+  const controller = new AbortController();
+  Object.defineProperty(controller.signal, "throwIfAborted", { value: undefined });
+  const merged = await recoverFitZip(partial, archive, controller.signal, today);
+  assert.equal(merged?.[0].steps, 42);
+  controller.abort();
+  await assert.rejects(readFitZip(archive, controller.signal), { name: "AbortError" });
+});
+
+test("file access and oversized entries remain distinct from invalid archives and empty summaries", async () => {
+  const signal = new AbortController().signal;
+  const denied = zip({ [csvPath]: "Date,Step count\n2026-01-01,7" });
+  denied.slice = () => { throw new DOMException("private path", "NotReadableError"); };
+  await assert.rejects(readFitZip(denied, signal), e => e instanceof FileAccessError && !e.message.includes("private"));
+  const tooBig = zip({ [csvPath]: "Date,Step count\n2026-01-01,7", "Fit/Sessions/item.json": " ".repeat(csvLimit + 1) });
+  await assert.rejects(readFitZip(tooBig, signal), FitEntryTooLarge);
+  assert.deepEqual(await readFitZip(zip({ [csvPath]: "Date,Step count\n" }), signal), []);
+});
+
 test("the guide and FAQ distinguish product selection from data within Fit", () => {
   const deselectAll: Record<string, string> = {
     en: "Deselect all", cs: "Zrušit výběr všech", nl: "Alles deselecteren", fr: "Tout désélectionner",
@@ -122,14 +142,17 @@ test("all guide translations show the real date, count, standard Takeout link, l
   for (const locale of Object.keys(languages)) {
     const guide = recoveryCopy(locale);
     const html = renderToStaticMarkup(createElement(FitRecovery, {
-      days: partial, gap, locale, remember: true, onRemember() {}, onMerge() {}, onContinue() {},
+      days: partial, gap, locale, remember: true, onRemember() {}, onMerge: () => true, onContinue() {},
     }));
     const date = new Date(gap.first).toLocaleDateString(locale, { month: "long", day: "numeric", timeZone: "UTC" });
     for (const text of [date, guide.create, guide.export, guide.importZip, guide.continue("83"), guide.policy, copy(locale).local]) {
       assert.ok(html.includes(text), `${locale}: ${text}`);
     }
     assert.ok(faq(locale).gaps[1].includes(guide.title), locale);
-    if (locale !== "en") assert.notEqual(guide, recoveryCopy("en"));
+    for (const key of ["access", "invalid", "oversized", "unchanged", "mergeFailed"] as const) {
+      assert.ok(guide[key].trim());
+      if (locale !== "en") assert.notEqual(guide[key], recoveryCopy("en")[key]);
+    }
     assert.match(html, /href="https:\/\/takeout\.google\.com\/" target="_blank" rel="noopener noreferrer"/);
     assert.match(html, /type="checkbox".*checked="".*Google Health.*Takeout.*type="file"/);
     assert.ok(html.includes(privacyCopy(locale).combined) && html.includes(copy(locale).sessionInfo), locale);

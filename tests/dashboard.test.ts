@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import AppleImport from "../app/AppleImport";
 import DashboardOptions from "../app/DashboardOptions";
+import GoogleConnection from "../app/GoogleConnection";
 import manifest from "../app/manifest";
 import { copy, languages } from "../lib/copy";
 import { recoveryCopy } from "../lib/recovery-copy";
@@ -17,20 +19,25 @@ test("installed shortcuts match the two dashboard tabs", () => {
 
 test("one collapsed, localized options menu offers only relevant dashboard actions", () => {
   assert.equal(copy("en").moreOptions,"More options");
+  assert.equal(copy("en").importApple,"Import Apple Health");
   for (const locale of Object.keys(languages)) {
     const t = copy(locale);
-    if (locale !== "en") assert.notEqual(t.moreOptions,copy("en").moreOptions,locale);
-    for (const [source, configured, canRecover, extra] of [
-      ["Takeout", true, false, t.connect],
-      ["Apple Health", true, false, t.connect],
-      ["Takeout", false, false, null],
-      ["Google Health", true, false, null],
-      ["Google Health", true, true, recoveryCopy(locale).title],
-      ["Google Health + Takeout", true, true, recoveryCopy(locale).title],
-      ["Google Health + Takeout", true, false, null],
+    if (locale !== "en") for (const key of ["moreOptions","importApple","chooseApple","invalidApple","replaceApple","endSync","reconnect"] as const) {
+      assert.notEqual(t[key],copy("en")[key],`${locale} ${key}`);
+    }
+    const recovery = recoveryCopy(locale).title;
+    for (const [source, configured, reconnect, canRecover, extra] of [
+      ["Takeout", true, false, false, [t.connect]],
+      ["Apple Health", true, false, false, [t.connect]],
+      ["Takeout", false, false, false, []],
+      ["Google Health", true, false, true, [recovery]],
+      ["Google Health + Takeout", true, false, true, [recovery]],
+      ["Google Health", true, true, true, [t.reconnect, recovery]],
+      ["Google Health + Takeout", true, true, true, [t.reconnect, recovery]],
+      ["Google Health + Takeout", false, true, true, [recovery]],
     ] as const) {
       const html = renderToStaticMarkup(createElement(DashboardOptions, {
-        locale, source, configured, canRecover, onSelect() {},
+        locale, source, configured, reconnect, canRecover, onSelect() {},
       }));
       const [trigger, menu] = html.split('<div role="menu"');
       assert.ok(trigger.includes(`aria-label="${t.moreOptions}"`),locale);
@@ -38,8 +45,26 @@ test("one collapsed, localized options menu offers only relevant dashboard actio
       assert.equal(trigger.replace(/<[^>]*>/g,""),"");
       assert.match(menu,/ hidden=""/);
       const actions = [...menu.matchAll(/<button role="menuitem"[^>]*aria-haspopup="dialog"[^>]*>(.*?)<\/button>/gs)];
-      assert.deepEqual(actions.map(a => a[1].replace(/<[^>]*>/g,"")), [t.upload,extra,t.privacy].filter(Boolean),locale);
+      assert.deepEqual(actions.map(a => a[1].replace(/<[^>]*>/g,"")), [t.importApple,...extra,t.privacy],locale);
     }
+  }
+});
+
+test("dashboard dialogs never offer the standalone Fit import as a way to update activity", () => {
+  for (const locale of Object.keys(languages)) {
+    const t = copy(locale);
+    const apple = renderToStaticMarkup(createElement(AppleImport, {
+      locale, source:"Google Health", hasSync:true, remember:true, onCancel() {}, onReplace() {},
+    }));
+    assert.match(apple,/accept="\.zip,\.xml"/);
+    assert.ok(apple.includes(t.appleFile) && apple.includes(t.chooseApple),locale);
+    assert.doesNotMatch(apple,/Google Fit|Takeout|CSV/i);
+    assert.match(t.replaceApple,/\{source\}/);
+    const google = renderToStaticMarkup(createElement(GoogleConnection, {
+      t, configured:true, unlinked:false, onGoogle() {},
+    }));
+    assert.match(google,/href="\/api\/google\?start"/);
+    assert.ok(!google.includes(t.importFit),locale);
   }
 });
 

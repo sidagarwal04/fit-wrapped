@@ -4,6 +4,7 @@ import { activity, addWorkout, metric, sortedDays, validDate } from "./import-da
 import type { Day, Workout } from "./recap";
 
 export const csvLimit = 8 * 1024 * 1024;
+export class FitEntryTooLarge extends Error {}
 const missing = "Choose the Daily activity metrics.csv summary from Google Fit, or a Fit-only Takeout ZIP containing it.";
 
 function dailyCSV(text: string, days: Map<string, Day>) {
@@ -121,7 +122,7 @@ export function takeoutArchive(onOther?: (entry: UnzipFile) => void) {
     entry.ondata = (error, data, final) => {
       if (error) throw error;
       size += data.length;
-      if (size > limit) throw new Error("This Google Fit entry is too large. Try the daily CSV.");
+      if (size > limit) throw new FitEntryTooLarge("This Google Fit entry is too large. Try the daily CSV.");
       text += decoder.decode(data, { stream: !final });
       if (!final) return;
       if (csv) {

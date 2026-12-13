@@ -167,7 +167,7 @@ test("normalized upload uses only newly imported whole days and strips untrusted
 test("account sync is a single unchecked choice and deletion is independent of local clearing", () => {
   const s = syncCopy("en");
   const html = renderToStaticMarkup(createElement(FitRecovery, { locale: "en", days: [missing],
-    remember: true, canSync: true, onRemember() {}, onMerge() {}, onContinue() {} }));
+    remember: true, canSync: true, onRemember() {}, onMerge: () => true, onContinue() {} }));
   assert.ok(html.includes(s.consent));
   assert.equal(html.match(/type="checkbox"/g)?.length, 1);
   assert.doesNotMatch(html, /checked=|Remember combined/);

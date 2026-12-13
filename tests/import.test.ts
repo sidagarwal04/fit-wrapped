@@ -88,7 +88,24 @@ test("Apple export XML, split UTF-8 chunks and ZIP agree on local days, quantiti
     "apple_health_export/export_cda.xml": strToU8("ignored"),
     "apple_health_export/export.xml": bytes,
   });
-  assert.deepEqual(await readImport(new File([new Uint8Array(zip)], "export.zip")), imported);
+  const archive = new File([new Uint8Array(zip)], "export.zip");
+  assert.deepEqual(await readImport(archive), imported);
+  assert.deepEqual(await readImport(archive,{appleOnly:true}), imported);
+  assert.deepEqual(await readImport(new File([xml], "EXPORT.XML"),{appleOnly:true}), imported);
+});
+
+test("the Apple-only picker rejects standalone Fit files, incomplete exports and cancelled reads", async () => {
+  const zip = zipSync({"Takeout/Fit/Daily activity metrics.csv":strToU8(csv)});
+  const fit = new File([new Uint8Array(zip)],"export.zip");
+  assert.equal((await readImport(fit)).source,"Takeout");
+  for (const file of [fit, new File([csv],"Daily activity metrics.csv"), new File([csv],"export.xml"),
+    new File([xml.slice(0,-15)],"export.xml"), new File([xml],"export_cda.xml")]) {
+    await assert.rejects(readImport(file,{appleOnly:true}));
+  }
+  const controller = new AbortController();
+  const pending = readImport(new File([xml],"export.xml"),{appleOnly:true,signal:controller.signal});
+  controller.abort();
+  await assert.rejects(pending,/cancelled/);
 });
 
 test("large XML is consumed in bounded slices; incomplete or unrelated exports are rejected", async () => {

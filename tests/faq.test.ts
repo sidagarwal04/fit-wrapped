@@ -56,6 +56,7 @@ test("localized answers identify the supported imports and dashboard controls", 
     assert.match(google.join(" "), /Google Health/, locale);
     assert.ok(fit[1].includes(t.upload), locale);
     assert.match(fit[1], /ZIP.*Daily activity metrics\.csv/, locale);
+    assert.ok(apple[1].includes(t.importApple), locale);
     assert.match(apple[1], /ZIP.*export\.xml/, locale);
     assert.ok(achievements[1].includes(t.overview), locale);
     assert.ok(achievements[1].includes(t.achievements), locale);

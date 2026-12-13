@@ -9,8 +9,10 @@ import type { StoryCard } from "../lib/artwork";
 import { copy, languages } from "../lib/copy";
 import { activitySession, fileSource, savedActivityKey, type Retention } from "../lib/activity-session";
 import { coverageGap, mergeFitDays } from "../lib/fit-recovery";
+import { readImport } from "../lib/import";
 import { closeSync, updateHistory, type SyncSession } from "../lib/sync-client";
 import { recoveryCopy, takeoutUrl } from "../lib/recovery-copy";
+import AppleImport from "./AppleImport";
 import { Athlete, Brand, Google } from "./Brand";
 import Dashboard, { type Account, type Tab } from "./Dashboard";
 import DashboardOptions from "./DashboardOptions";
@@ -24,7 +26,7 @@ import { syncCopy } from "./sync-copy";
 import RememberActivity from "./RememberActivity";
 
 const Story = dynamic(() => import("./Story"));
-type Panel = "import" | "google" | "connecting" | "unlinked" | "recovery" | "recovered" | "loading" | "error" | "privacy" | "terms" | "how" | "data";
+type Panel = "import" | "apple" | "google" | "connecting" | "unlinked" | "recovery" | "recovered" | "loading" | "error" | "privacy" | "terms" | "how" | "data";
 const errors: Record<string,string> = {
   expired:"Your connection expired. Please start again with Google.",
   config:"Google sign-in hasn’t been configured on this site yet.",
@@ -37,6 +39,7 @@ const errors: Record<string,string> = {
 
 export default function Home({ configured, syncEnabled = false }: { configured:boolean; syncEnabled?:boolean }) {
   const [account,setAccount] = useState<Account>();
+  const [restored,setRestored] = useState(false);
   const [sync,setSync] = useState<SyncSession>();
   const [syncStatus,setSyncStatus] = useState<"failed" | "deleted">();
   const [remember,setRemember] = useState(true);
@@ -59,14 +62,17 @@ export default function Home({ configured, syncEnabled = false }: { configured:b
   const syncText = syncCopy(locale);
   const warning = retention === "fallback" || retention === "memory";
   const gap = account && coverageGap(account.source, account.days);
-  const canRecover = !!gap || (!!sync && !!account && account.source.startsWith("Google Health"));
+  // A missing month prompts the guide, but even a complete-looking snapshot
+  // may have missing days. Only an in-memory sync session can offer upload.
+  const canRecover = account?.source === "Google Health" || account?.source === "Google Health + Takeout";
+  const reconnect = canRecover && (restored || syncStatus === "failed");
   const busy = panel === "loading" || panel === "connecting";
-  const titles = {import:t.importTitle, google:t.connect, connecting:t.checkingHealth, unlinked:t.unlinkedTitle,
+  const titles = {import:t.importTitle, apple:t.importApple, google:reconnect ? t.reconnect : t.connect, connecting:t.checkingHealth, unlinked:t.unlinkedTitle,
     recovery:guide.title, recovered:guide.updated,
     loading:t.loading, error:t.data, privacy:t.privacy, terms:t.terms, how:t.how, data:t.data};
   function fail(reason:string) {
     if (reason === "unlinked") return setPanel("unlinked");
-    setError(errors[reason] || errors.api);
+    setError(panel === "apple" ? t.invalidApple : errors[reason] || errors.api);
     setPanel("error");
   }
   function rememberDestination() {
@@ -86,8 +92,8 @@ export default function Home({ configured, syncEnabled = false }: { configured:b
   function commit(next:Account, persist = remember, preserveSaved = false) {
     const result = activitySession.save(next,persist,preserveSaved);
     if (!result) {
-      if (activitySession.isCurrent()) fail("file");
-      else exit();
+      if (!activitySession.isCurrent()) exit();
+      else if (panel !== "recovery") fail("file");
       return false;
     }
     setClearFailed(activitySession.removalFailed);
@@ -95,16 +101,19 @@ export default function Home({ configured, syncEnabled = false }: { configured:b
     setAccount(next);
     return true;
   }
-  function open(days:Day[],source:Account["source"],tab:Tab, fromGoogle = false, syncFailed = false) {
+  function open(days:Day[],source:Account["source"],tab:Tab, {fromGoogle = false, syncFailed = false, persist = remember} = {}) {
     if (!days.length) return fail("empty");
-    if (!commit({days, source, tab}, !fromGoogle && remember, syncFailed)) return;
-    if (!fromGoogle) endAccess();
+    if (!commit({days, source, tab}, !fromGoogle && persist, syncFailed)) return;
+    setRestored(false);
+    if (!fromGoogle) {
+      endAccess();
+      setRemember(persist);
+    }
     clearShortcut();
     // A new import must drop the previous name and photos, even for identical date ranges.
     setImportId(id => id + 1);
     setMenu(false);
-    // Only a fresh connection opens the guide. Reloads restore the dashboard
-    // directly, with the same optional entry until the gap is filled.
+    // Only a fresh connection opens the guide. Reloads restore the dashboard directly.
     setPanel(!syncFailed && source === "Google Health" && coverageGap(source,days) ? "recovery" : undefined);
     window.scrollTo(0,0);
   }
@@ -135,13 +144,14 @@ export default function Home({ configured, syncEnabled = false }: { configured:b
     setPanel(change.action === "remove" ? "privacy" : "recovered");
   }
   function recover(additions: Day[], consent: boolean) {
-    if (!canRecover && !sync) return;
+    if (!canRecover && !sync) return false;
     const days = mergeFitDays(account?.days ?? [],additions);
     // Keep the result locally even if the optional upload fails. Only the
     // additions parsed from this ZIP are eligible; never send account.days.
-    if (!days || !commit({tab:account?.tab ?? destination.current,source:"Google Health + Takeout",days}, !sync && remember)) return;
+    if (!days || !commit({tab:account?.tab ?? destination.current,source:"Google Health + Takeout",days}, !sync && remember)) return false;
     if (sync && consent) void changeHistory({action:"save",consent,additions});
     else setPanel("recovered");
+    return true;
   }
   function rememberCurrent() {
     if (!account || !fileSource(account.source)) return;
@@ -176,6 +186,7 @@ export default function Home({ configured, syncEnabled = false }: { configured:b
     setClearFailed(!activitySession.clear());
     setRetention(undefined);
     setAccount(undefined);
+    setRestored(false);
     setDemoCards(undefined);
     setPanel(undefined);
     destination.current = "overview";
@@ -217,6 +228,7 @@ export default function Home({ configured, syncEnabled = false }: { configured:b
       if (url.href !== location.href) history.replaceState(null,"",url);
       if (activity) {
         setAccount({...activity,tab});
+        setRestored(true);
         setRetention(remembered ? "saved" : "tab");
         if (!remembered && fileSource(activity.source)) setRemember(false);
       } else if (shortcut === tab) setPanel("data");
@@ -234,7 +246,7 @@ export default function Home({ configured, syncEnabled = false }: { configured:b
         if (result.syncFailed) setSyncStatus("failed");
         if (result.manage) return setPanel("privacy");
         if (result.sync && !result.days.length) return setPanel("recovery");
-        open(result.days,result.recovered ? "Google Health + Takeout" : "Google Health",tab,true,result.syncFailed);
+        open(result.days,result.recovered ? "Google Health + Takeout" : "Google Health",tab,{fromGoogle:true,syncFailed:result.syncFailed});
       }).catch(() => { if (current === revision.current) fail("api"); });
   },[]);
   useEffect(() => { document.documentElement.lang = locale; },[locale]);
@@ -252,7 +264,6 @@ export default function Home({ configured, syncEnabled = false }: { configured:b
     const current = revision.current;
     setPanel("loading");
     try {
-      const {readImport} = await import("../lib/import");
       const {days,source} = await readImport(input);
       if (current === revision.current) open(days,source,destination.current);
     } catch { if (current === revision.current) fail("file"); }
@@ -282,7 +293,7 @@ export default function Home({ configured, syncEnabled = false }: { configured:b
             <button className="action" onClick={exit} aria-label={t.leave} title={retention && privacy.clear}>
               <LogOut/><span>{t.leave}</span>
             </button>
-            <DashboardOptions locale={locale} source={account.source} configured={configured} canRecover={canRecover}
+            <DashboardOptions locale={locale} source={account.source} configured={configured} reconnect={reconnect} canRecover={canRecover}
               onSelect={next => { destination.current=account.tab; setPanel(next); }}/>
           </> : preview}
           {!account && <button aria-label="Menu" aria-expanded={menu} className="burger" onClick={() => setMenu(!menu)}>{menu ? <X/> : <Menu/>}</button>}
@@ -334,7 +345,7 @@ export default function Home({ configured, syncEnabled = false }: { configured:b
         {(panel === "google" || panel === "unlinked") &&
           <GoogleConnection t={t} configured={configured} unlinked={panel === "unlinked"}
             disclosure={syncEnabled ? `${privacy.google} ${syncText.disclosure}` : undefined}
-            onGoogle={rememberDestination} onImport={() => setPanel("import")}/>}
+            onGoogle={rememberDestination} onImport={account ? undefined : () => setPanel("import")}/>}
         {panel === "google" && !configured && preview}
         {panel === "recovery" && (canRecover || sync) && <FitRecovery locale={locale} gap={gap} days={account?.days ?? []}
           canSync={!!sync}
@@ -346,7 +357,10 @@ export default function Home({ configured, syncEnabled = false }: { configured:b
           {retention && (!sync || warning) && <small role={warning ? "alert" : "status"}>{privacy.status[retention]}</small>}
           <button className="action primary" onClick={() => setPanel(undefined)}>{t.close}</button>
         </>}
-        {panel === "import" && <>
+        {panel === "apple" && account && <AppleImport locale={locale} source={account.source} hasSync={!!sync}
+          remember={remember} onCancel={dismissPanel}
+          onReplace={(days,persist) => open(days,"Apple Health",account.tab,{persist})}/>}
+        {panel === "import" && !account && <>
           <p><b>Google Fit · </b><a className="inline" href={takeoutUrl} target="_blank" rel="noopener noreferrer">Takeout ↗</a>
             <br/>{guide.create}<br/>{t.fitFile}</p>
           <p><b>Apple Health</b><br/>{t.appleFile}</p>
@@ -362,7 +376,7 @@ export default function Home({ configured, syncEnabled = false }: { configured:b
         {busy && <LoaderCircle role="status" className="spin"/>}
         {(panel === "data" || panel === "error") && <>
           {panel === "error" && <p role="alert">{error}</p>}
-          {google}{upload}{!account && preview}
+          {!account && <>{google}{upload}{preview}</>}
         </>}
         {panel === "privacy" && <Privacy locale={locale} retention={retention}
           sync={syncEnabled ? {hasHistory:sync?.hasHistory,status:syncStatus,remove:() => void changeHistory({action:"remove"})} : undefined}
