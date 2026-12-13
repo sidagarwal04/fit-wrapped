@@ -1,6 +1,6 @@
 import { DAY, iso, type Day, type Recap } from "./recap";
 import { type Copy } from "./copy";
-import type { ArtCard } from "./artwork";
+import type { StoryCard } from "./artwork";
 import type { Scene } from "./story-scenes";
 
 export type Unit = "week" | "month" | "year" | "all";
@@ -64,7 +64,7 @@ export function highlights(d: Recap, title: string, locale: string, t: Copy) {
     {label:t.daily, value:d.tracked ? n(d.average) : undefined},
   ];
   const stats = metrics.flatMap(m => m.value != null ? [{label:m.label,value:m.value}] : []);
-  const cards: ArtCard[] = [];
+  const cards: StoryCard[] = [];
   const add = (kind: "steps" | "distance" | "workouts" | "time" | "energy", index: number, extras: number[]) => {
     const m = metrics[index];
     if (m.value) cards.push({scene:{kind},eyebrow:title,title:m.value,subtitle:m.label,

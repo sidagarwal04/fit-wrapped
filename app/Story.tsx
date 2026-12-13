@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactElement } from "react";
 import { ChevronLeft, ChevronRight, Download, Film, Palette, Pause, Play, RotateCcw, Volume2, VolumeX, X } from "lucide-react";
-import { drawStoryFrame, saveImage, saveVideo, type ArtCard } from "../lib/artwork";
+import { drawStoryFrame, saveImage, saveVideo, storyContext, storyLabel, type ArtCard } from "../lib/artwork";
 import type { Copy } from "../lib/copy";
 import Studio from "./Studio";
 
@@ -60,9 +60,8 @@ export default function Story({ cards, t, close, demoActions }: {
     elapsed.current = 0;
   }, [card]);
   useEffect(() => {
-    const c = canvas.current!.getContext("2d", { alpha: false });
+    const c = storyContext(canvas.current!);
     if (!c) return setError("Canvas is unavailable in this browser.");
-    c.setTransform(2/3, 0, 0, 2/3, 0, 0);
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const duration = 6000;
     let frame = 0, previous = 0;
@@ -120,7 +119,7 @@ export default function Story({ cards, t, close, demoActions }: {
         }}>
         <canvas key={index} ref={canvas} width={720} height={1280} role="img"
           onContextMenu={demoActions ? e => e.preventDefault() : undefined}
-          aria-label={`${card.eyebrow}: ${card.title} ${card.subtitle}. ${card.stats.map(s=>`${s.label}: ${s.value}`).join(". ")}`} />
+          aria-label={storyLabel(card)} />
         <div className="fw-meter">{cards.map((_,i) =>
           <button key={i} aria-label={`${t.stories} ${i+1}`} aria-current={index === i || undefined}
             onClick={() => setIndex(i)}><i key={index} ref={i === index ? meter : null} className={i <= index ? "done" : ""}/></button>

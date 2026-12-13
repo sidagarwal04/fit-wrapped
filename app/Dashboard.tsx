@@ -2,12 +2,13 @@
 
 import { useMemo, useState } from "react";
 import dynamic from "next/dynamic";
-import { Activity, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Dumbbell, Flame, Footprints, LayoutDashboard, Medal, Play, Route, Sparkles, Target, Timer, Trophy, Users } from "lucide-react";
+import { Activity, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Dumbbell, Flame, Footprints, LayoutDashboard, Medal, Play, Route, Sparkles, Target, Timer, Users } from "lucide-react";
 import { summarize, type Day, type Source } from "../lib/recap";
 import { buckets, highlights, periods, type Unit } from "../lib/periods";
 import { copy } from "../lib/copy";
 
 const Story = dynamic(() => import("./Story"));
+const StoryCover = dynamic(() => import("./StoryCover"));
 const Workouts = dynamic(() => import("./Workouts"));
 const Goals = dynamic(() => import("./Goals"));
 const Matchups = dynamic(() => import("./Matchups"));
@@ -25,6 +26,7 @@ export default function Dashboard({ account, locale, selectTab, change }: {
   const [anchor,setAnchor] = useState(days.at(-1)?.date ?? "");
   const [playing,setPlaying] = useState(false);
   const ranges = useMemo(() => periods(days, unit, locale, t),[days,unit,locale,t]);
+  const singleYear = unit === "year" && ranges.length === 1;
   const i = Math.max(0,ranges.findIndex(r => anchor >= r.from && anchor <= r.to));
   const period = ranges[i];
   const selected = useMemo(() => days.filter(d => d.date >= period.from && d.date <= period.to),[days,period]);
@@ -48,14 +50,14 @@ export default function Dashboard({ account, locale, selectTab, change }: {
     {tab === "goals" ? <Goals locale={locale} days={days} source={source}/> :
       tab === "matchups" ? <Matchups days={days} source={source} locale={locale} invite={invite}/> :
       <>
-        <div className="dash-title">
+        <div className="dash-title" style={singleYear ? {marginBottom:18} : undefined}>
           <h1>{tab === "workouts" ? t.workouts : t.summary}</h1>
           <div className="period-switch">
             {(["week","month","year","all"] as const).map(key =>
               <button key={key} aria-pressed={unit === key} onClick={() => setUnit(key)}>{t[key]}</button>)}
           </div>
         </div>
-        <div className="period">
+        {!singleYear && <div className="period">
           {unit !== "all" && <button aria-label={t.previous} disabled={i+1 === ranges.length} onClick={() => setAnchor(ranges[i+1].from)}><ChevronLeft size={19}/></button>}
           <label className="picker"><CalendarDays size={17}/>{period.label}
             {unit !== "all" && <><ChevronDown size={16}/><select aria-label={t.range} value={period.from} onChange={e => setAnchor(e.target.value)}>
@@ -63,7 +65,7 @@ export default function Dashboard({ account, locale, selectTab, change }: {
             </select></>}
           </label>
           {unit !== "all" && <button aria-label={t.next} disabled={!i} onClick={() => setAnchor(ranges[i-1].from)}><ChevronRight size={19}/></button>}
-        </div>
+        </div>}
         {tab === "workouts" ? <Workouts locale={locale} days={selected} period={period.label}/> :
           !data || !result ? <p>{t.empty}</p> :
           <div className="summary-grid">
@@ -77,11 +79,13 @@ export default function Dashboard({ account, locale, selectTab, change }: {
               })}
             </div>
             <section className="wrap-preview">
-              <div className="mini-rings"><Trophy size={46}/></div>
-              <span>{sourceName} · {period.label}</span>
-              <h2>Fit Wrapped</h2>
-              <p>{t.tracked}: {fmt(data.days.length)}</p>
-              <button onClick={() => setPlaying(true)} className="action"><Play fill="currentColor"/>{t.play}</button>
+              <div className="wrap-cover"><StoryCover card={result.cards[0]}/></div>
+              <div className="wrap-details">
+                <span>{sourceName} · {period.label}</span>
+                <h2>Fit Wrapped</h2>
+                <p>{t.tracked}: {fmt(data.days.length)}</p>
+                <button onClick={() => setPlaying(true)} aria-haspopup="dialog" className="action"><Play fill="currentColor"/>{t.play}</button>
+              </div>
             </section>
             {!!chart.length && <section className="trend">
               <h2>{t.trend}</h2>

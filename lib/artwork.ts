@@ -8,6 +8,13 @@ export type ArtCard = {
   stats: { label: string; value: string }[];
 };
 
+// Workouts and matchups can use posters, but every personal or demo highlight needs a scene.
+export type StoryCard = ArtCard & { scene: Scene };
+
+export function storyLabel(card: ArtCard) {
+  return [`${card.eyebrow}: ${card.title} ${card.subtitle}`, ...card.stats.map(s => `${s.label}: ${s.value}`)].join(". ");
+}
+
 const ink = "#172944";
 const white = "#ffffff";
 const font = '"Outfit Variable", sans-serif';
@@ -272,10 +279,15 @@ function receipt(c: Context, card: ArtCard, { tone, photo }: Design) {
 async function context(canvas: HTMLCanvasElement, scale = 1) {
   canvas.width = width * scale;
   canvas.height = height * scale;
-  const c = canvas.getContext("2d", { alpha: false });
+  const c = storyContext(canvas);
   if (!c) throw new Error("Canvas is unavailable. Try another browser to export.");
-  c.scale(scale, scale);
   await document.fonts?.load(`800 60px ${font}`).catch(() => []); // Fall back to the system font.
+  return c;
+}
+
+export function storyContext(canvas: HTMLCanvasElement) {
+  const c = canvas.getContext("2d", { alpha: false });
+  c?.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
   return c;
 }
 

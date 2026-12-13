@@ -1,9 +1,9 @@
 import test, { type TestContext } from "node:test";
 import assert from "node:assert/strict";
-import { palette, renderImage, saveImage, saveVideo, type ArtCard } from "../lib/artwork";
+import { drawStoryFrame, palette, renderImage, saveImage, saveVideo, storyContext, storyLabel, type ArtCard } from "../lib/artwork";
 import { copy } from "../lib/copy";
 import { highlights } from "../lib/periods";
-import { demoDays, summarize } from "../lib/recap";
+import { demoDays, summarize, type Day } from "../lib/recap";
 
 const card: ArtCard = {
   eyebrow: "Morning run",
@@ -17,6 +17,7 @@ function environment(t: TestContext) {
   const downloads: string[] = [];
   const stop = t.mock.fn();
   const ctx = {
+    setTransform: t.mock.fn(),
     scale() {}, translate() {}, rotate() {}, save() {}, restore() {}, setLineDash() {},
     beginPath() {}, closePath() {}, lineTo() {}, moveTo() {}, stroke() {}, arc() {},
     fill() {}, fillRect() {}, roundRect() {}, rect() {}, clip() {}, transform() {},
@@ -68,7 +69,7 @@ function environment(t: TestContext) {
       else Reflect.deleteProperty(globalThis, name);
     });
   }
-  return { text, downloads, canvas, stop, document, drawImage: ctx.drawImage };
+  return { text, downloads, canvas, stop, document, drawImage: ctx.drawImage, setTransform: ctx.setTransform };
 }
 
 test("all layouts render only the supplied stats into a portrait PNG", async t => {
@@ -92,6 +93,40 @@ test("a local landscape photo covers the entire story and crops from the center"
   const photo = { naturalWidth: 1920, naturalHeight: 960 } as HTMLImageElement;
   await renderImage(canvas, card, { layout: "Poster", tone: palette[0], photo });
   assert.deepEqual(drawImage.mock.calls[0].arguments, [photo, -1380, 0, 3840, 1920]);
+});
+
+test("sparse personal decks use the first recorded metric at cover, player and export sizes", async t => {
+  const {canvas, text, setTransform} = environment(t);
+  const date = "2026-04-12";
+  const labels = copy("en");
+  const missing = { date, steps:0, missingSteps:true };
+  for (const [day, kind, value] of [
+    [{date, steps:7812}, "steps", "7,812"],
+    [{...missing, meters:2340}, "distance", "2.34 km"],
+    [{...missing, minutes:47}, "time", "47 min"],
+    [{...missing, kcal:82}, "energy", "82 kcal"],
+    [{...missing, workouts:[{date, type:"Yoga", minutes:12}]}, "workouts", "1"],
+  ] satisfies [Day, string, string][]) {
+    const { cards } = highlights(summarize([day])!, "2026", "en", labels);
+    const first = cards[0];
+    assert.equal(first.scene.kind, kind);
+    assert.equal(first.title, value);
+    assert.ok(storyLabel(first).startsWith(`2026: ${value} ${first.subtitle}`));
+    if (kind !== "steps") assert.deepEqual(cards.map(c => c.scene.kind), [kind, "summary"]);
+    text.length = 0;
+    await renderImage(canvas, first);
+    const still = text.splice(0);
+    assert.ok(still.includes(value));
+    for (const scale of [1/3, 2/3]) {
+      canvas.width = 1080 * scale;
+      canvas.height = 1920 * scale;
+      drawStoryFrame(storyContext(canvas)!, first, 1);
+      assert.deepEqual(setTransform.mock.calls.at(-1)?.arguments, [scale,0,0,scale,0,0]);
+      assert.deepEqual(text.splice(0), still);
+    }
+    await saveVideo(cards, new AbortController().signal, () => {});
+    assert.deepEqual(text.slice(0,still.length), still);
+  }
 });
 
 test("every metric scene keeps the same headline and selected stats in PNG and video", async t => {
