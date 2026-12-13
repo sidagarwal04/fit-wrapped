@@ -24,6 +24,7 @@ export const es: Copy = {
   step1: "Conecta Google Health o importa tu archivo de actividad.", step2: "Elige una semana, un mes, un año o todo el historial importado.",
   step3: "Reproduce tu resumen, personaliza una tarjeta o reta a tus amigos.", joined: "Te han invitado a un reto. Conecta tu cuenta o importa tu actividad para participar.",
   googleInfo: "Permite el acceso de solo lectura a tus datos de actividad y estado físico. Nuestro servidor solicita los pasos, la distancia, el tiempo activo, el gasto de energía y los entrenamientos desde el 1 de enero de este año hasta hoy. No mantenemos una base de datos de salud.",
+  sessionInfo: "Esta pestaña guarda temporalmente tu actividad importada para que puedas recargar la página. Elige «Salir» para borrarla.",
   healthRequired: "Para la importación automática necesitas un perfil de Google Health. Si prefieres, puedes importar un archivo de Google Fit sin crear un perfil.",
   checkingHealth: "Conectando con Google Health…",
   unlinkedTitle: "Vincula tu cuenta de Google",

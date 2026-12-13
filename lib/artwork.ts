@@ -2,6 +2,7 @@ import { drawScene, type Scene } from "./story-scenes";
 
 export type ArtCard = {
   scene?: Scene;
+  displayName?: string;
   eyebrow: string;
   title: string;
   subtitle: string;
@@ -11,8 +12,12 @@ export type ArtCard = {
 // Workouts and matchups can use posters, but every personal or demo highlight needs a scene.
 export type StoryCard = ArtCard & { scene: Scene };
 
+function byline(card: ArtCard, label = card.eyebrow) {
+  return card.displayName ? `${card.displayName} · ${label}` : label;
+}
+
 export function storyLabel(card: ArtCard) {
-  return [`${card.eyebrow}: ${card.title} ${card.subtitle}`, ...card.stats.map(s => `${s.label}: ${s.value}`)].join(". ");
+  return [`${byline(card)}: ${card.title} ${card.subtitle}`, ...card.stats.map(s => `${s.label}: ${s.value}`)].join(". ");
 }
 
 const ink = "#172944";
@@ -170,9 +175,10 @@ function poster(c: Context, card: ArtCard, design: Design, progress = 1) {
   c.translate(0, 55 * (1 - entrance));
   const badge = photo ? tone.color : fg;
   c.font = `700 39px ${font}`;
-  const w = Math.min(900, c.measureText(card.eyebrow.toUpperCase()).width + 90);
+  const label = byline(card, card.eyebrow.toUpperCase());
+  const w = Math.min(900, c.measureText(label).width + 90);
   rect(c, badge, 540 - w / 2, bottom - 650, w, 86, 43);
-  text(c, card.eyebrow.toUpperCase(), 540, bottom - 605, w - 64, 39, 700, photo ? tone.text : tone.color);
+  text(c, label, 540, bottom - 605, w - 64, 39, 700, photo ? tone.text : tone.color);
   paragraph(c, card.title, bottom - 380, 942, 306, 160, 850, fg);
   paragraph(c, card.subtitle, bottom - 122, 876, 176, 52, 500, fg);
   if (count) {
@@ -225,7 +231,7 @@ function bib(c: Context, card: ArtCard, { tone, photo }: Design) {
       rect(c, ink, x - 14, y - 14, 28, 28, 14);
     }
   }
-  text(c, card.eyebrow.toUpperCase(), 540, top + 242, 792, 42, 700, ink);
+  text(c, byline(card, card.eyebrow.toUpperCase()), 540, top + 242, 792, 42, 700, ink);
   paragraph(c, card.title, top + 428, 810, 272, 192, 900, ink);
   paragraph(c, card.subtitle, top + 655, 766, 148, 45, 500, ink);
   if (hasStats) {
@@ -259,7 +265,7 @@ function receipt(c: Context, card: ArtCard, { tone, photo }: Design) {
   rings(c, 540, top + 119, 0.19, false);
   text(c, "FIT WRAPPED", 540, top + 236, 700, 66, 900, ink, "center", mono);
   rect(c, tone.color, 204, top + 298, 672, 66, 3);
-  text(c, card.eyebrow.toUpperCase(), 540, top + 332, 624, 34, 700, tone.text, "center", mono);
+  text(c, byline(card, card.eyebrow.toUpperCase()), 540, top + 332, 624, 34, 700, tone.text, "center", mono);
   paragraph(c, card.title, top + 478, 714, 180, 96, 800, ink);
   paragraph(c, card.subtitle, top + 644, 696, 130, 40, 500, ink);
   dashed(c, 180, top + 732, 720);
@@ -292,7 +298,12 @@ export function storyContext(canvas: HTMLCanvasElement) {
 }
 
 export function drawStoryFrame(c: Context, card: ArtCard, progress: number) {
-  if (card.scene) return drawScene(c, card, card.scene, progress);
+  if (card.scene) {
+    // Hero scenes split “context · heading”. Keep dots inside a name in the context.
+    const name = card.displayName?.replaceAll(" ·", "\u00a0·");
+    const sceneCard = name ? { ...card, eyebrow: `${name} · ${card.eyebrow}` } : card;
+    return drawScene(c, sceneCard, card.scene, progress);
+  }
   const design: Design = { layout:"Poster", tone:palette[0] };
   background(c, design);
   poster(c, card, design, progress);

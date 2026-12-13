@@ -1,0 +1,34 @@
+.field {
+  display: grid;
+  gap: 4px;
+  margin: 12px auto 0;
+  width: min(100%, 220px);
+  font-size: 14px;
+  font-weight: 550;
+}
+
+.field input {
+  min-width: 0;
+  width: 100%;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1px solid #ffffffa6;
+  background: #ffffff1a;
+  font-size: 16px;
+  text-align: inherit;
+}
+
+.field input:focus {
+  background: white;
+  color: var(--ink);
+}
+
+.field small {
+  font-size: 13px;
+  font-weight: 400;
+  color: #e0ecff;
+}
+
+@media (max-width: 740px) {
+  .field { margin-left: 0; }
+}

@@ -24,6 +24,7 @@ export const nl: Copy = {
   step1: "Koppel Google Health of importeer je activiteitenbestand.", step2: "Kies een week, maand, jaar of je volledige geïmporteerde geschiedenis.",
   step3: "Speel je terugblik af, pas een kaart aan of daag vrienden uit.", joined: "Je bent uitgenodigd voor een uitdaging. Koppel je account of importeer je activiteiten om mee te doen.",
   googleInfo: "Geef alleen leestoegang tot je activiteits- en fitnessgegevens. Onze server vraagt je stappen, afstand, actieve tijd, energie en trainingen van 1 januari van dit jaar tot en met vandaag op. We houden geen database met gezondheidsgegevens bij.",
+  sessionInfo: "Dit tabblad bewaart je geïmporteerde activiteiten tijdelijk zodat je de pagina kunt vernieuwen. Kies ‘Afsluiten’ om ze te wissen.",
   healthRequired: "Voor automatisch importeren heb je een Google Health-profiel nodig. Je kunt ook zonder profiel een bestand uit Google Fit importeren.",
   checkingHealth: "Verbinding maken met Google Health…",
   unlinkedTitle: "Koppel je Google-account",

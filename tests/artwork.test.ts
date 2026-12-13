@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { drawStoryFrame, palette, renderImage, saveImage, saveVideo, storyContext, storyLabel, type ArtCard } from "../lib/artwork";
 import { copy } from "../lib/copy";
 import { highlights } from "../lib/periods";
+import { personalizeCards } from "../lib/personalization";
 import { demoDays, summarize, type Day } from "../lib/recap";
 
 const card: ArtCard = {
@@ -187,4 +188,28 @@ test("unsupported and empty video exports reject with an actionable message", as
   await assert.rejects(saveVideo([], signal, () => {}), /at least one card/);
   await assert.rejects(saveVideo([card], signal, () => {}), /Save an image/);
   await assert.rejects(saveVideo([card], AbortSignal.abort(), () => {}), { name: "AbortError" });
+});
+
+test("a chosen name survives every illustrated scene, alternate studio layout and video", async t => {
+  const { canvas, text } = environment(t);
+  const { cards } = highlights(summarize(demoDays())!, "2026", "en", copy("en"));
+  const energy = summarize([{date:"2026-03-01", steps:0, missingSteps:true, kcal:78}])!;
+  const name = "Zoë · 李";
+  const named = personalizeCards([...cards, highlights(energy, "2026", "en", copy("en")).cards[0]], name);
+  const hasName = () => text.splice(0).some(value => value.replaceAll("\u00a0", " ").includes(name));
+  for (const card of named) {
+    drawStoryFrame(storyContext(canvas)!, card, 0.5);
+    assert.ok(hasName(), card.scene.kind);
+    await renderImage(canvas, card);
+    if (card.scene.kind === "best") assert.ok(text.includes(copy("en").best));
+    assert.ok(hasName(), card.scene.kind);
+  }
+  for (const layout of ["Poster", "Race bib", "Receipt"] as const) {
+    await renderImage(canvas, { ...named[0], stats: [] }, { layout, tone: palette[0] });
+    assert.ok(hasName(), layout);
+  }
+  await saveVideo(named, new AbortController().signal, () => {});
+  assert.ok(hasName());
+  await renderImage(canvas, cards[0]);
+  assert.ok(!hasName());
 });

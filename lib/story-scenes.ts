@@ -69,14 +69,35 @@ function label(c: C, value: string, y: number, size: number, color: string,
   c.fillText(value, x, y, max);
 }
 
-function header(c: C, card: ArtCard, color: string) {
+function header(c: C, color: string, context?: string) {
+  // Draw app/icon.svg synchronously, including on the first exported frame.
+  box(c, "#ffffff", 64, 56, 78, 78, 20);
   c.save();
-  c.translate(72, 95);
-  c.transform(1, 0, -.36, 1, 0, 0);
-  for (let i = 0; i < 3; i++) box(c, color, i * 19, -19, 13, 38);
+  c.translate(73, 65);
+  c.scale(1.25, 1.25);
+  const fold = c.createLinearGradient(1, 11, 8.2, 45);
+  fold.addColorStop(0, "#132b98");
+  fold.addColorStop(1, "#1967ed");
+  shape(c, "M12 11 25 15 17 39Q15 45 8 45H1Z", fold);
+  shape(c, "M7 27 12 11Q14.5 3 24 3H47L45 9Q43 15 36 15H23Q12 15 7 27Z", "#1967ed");
+  shape(c, "M1 45 6 30Q9 21 19 21H38L36 27Q34 33 27 33H17Q6 33 1 45Z", "#0cc9aa");
   c.restore();
-  label(c, "Fit Wrapped", 95, 45, color, 285, 144, 800, "left");
-  label(c, card.eyebrow, 96, 41, color, 535, 1010, 650, "right");
+  label(c, "Fit Wrapped", 95, 45, color, 285, 158, 800, "left");
+  if (context) label(c, context, 96, 41, color, 535, 1010, 650, "right");
+}
+
+function heroHeading(c: C, card: ArtCard, headerColor: string, y: number, color = headerColor, width = 940) {
+  // Home prefixes sample cards with a localized “Demo · ”. Keep that in the header.
+  const [first, heading] = card.eyebrow.split(" · ");
+  header(c, headerColor, heading ? first : undefined);
+  label(c, heading ?? first, y, 68, color, width, 540, 750);
+}
+
+function heroTitle(c: C, value: string, y: number, size: number, color: string, width = 940) {
+  // Fit long localized names and date ranges before letting canvas condense the letters.
+  c.font = `900 ${size}px "Outfit Variable", sans-serif`;
+  const fit = Math.round(size * width / c.measureText(value).width);
+  label(c, value, y, Math.max(80, Math.min(size, fit)), color, width);
 }
 
 function stats(c: C, card: ArtCard, y: number, color: string, accent = color) {
@@ -100,10 +121,13 @@ function ribbon(c: C, y: number, angle: number, bg: string, fg: string, value: s
   c.restore();
 }
 
-function confetti(c: C, p: number, colors: string[]) {
+function confetti(c: C, p: number, colors: string[], edgesOnly = false) {
   for (let i = 0; i < 58; i++) {
     c.save();
-    c.translate((i * 397) % 1100 + wave(p + i * .17) * 52, (i * 211 + p * 960) % 1920);
+    const drift = wave(p + i * .17);
+    const x = edgesOnly ? (i % 2 ? 1050 : 30) + drift * 15 : (i * 397) % 1100 + drift * 52;
+    c.translate(x, (i * 211 + p * 960) % 1920);
+    if (edgesOnly) c.scale(.65, .65);
     c.rotate(i * 1.4 + tau * p);
     const color = colors[i % colors.length];
     if (i % 5) box(c, color, -9, -22, 18, 44, 3);
@@ -114,7 +138,7 @@ function confetti(c: C, p: number, colors: string[]) {
 
 function steps(c: C, card: ArtCard, p: number) {
   box(c, gradient(c, 0, 1920, "#243cff", "#455dff", "#1919a4"), 0, 0, 1080, 1920);
-  header(c, card, paper);
+  header(c, paper, card.eyebrow);
   c.save();
   c.translate(540, 415);
   c.transform(1, -.075, -.18, 1, 0, 0);
@@ -165,7 +189,7 @@ function distance(c: C, card: ArtCard, p: number) {
     if (y < 540 && x > 70 && x < 1010) continue;
     star(c, paper, x, y, (i%6 ? 5 : 23) * (1 + .35 * wave(i*.23 + p*2)));
   }
-  header(c, card, paper);
+  header(c, paper, card.eyebrow);
   label(c, card.subtitle.toUpperCase(), 266, 70, "#ffc088", 908);
   label(c, card.title, 428, 189, paper);
   const y = 944 + 180 * (1 - ease(3*p));
@@ -210,9 +234,8 @@ function best(c: C, card: ArtCard, p: number) {
   star(c, "#ffdf54", 540, 680, 1620, 29, .12, .16*p);
   confetti(c, p, ["#ff6c4e", "#623aff", paper, "#12b58e"]);
   box(c, gold, 0, 0, 1080, 158);
-  header(c, card, black);
   c.save();
-  c.translate(540, 635 + 45*wave(p));
+  c.translate(540, 598 + 35*wave(p));
   const scale = .68 + .32*ease(5*p);
   c.scale(scale,scale);
   c.rotate(.1*wave(p*2)-.07);
@@ -233,10 +256,11 @@ function best(c: C, card: ArtCard, p: number) {
   c.restore();
   star(c, "#ffffff", 799, 330, 114 + wave(3*p)*28);
   star(c, paper, 185, 909, 73);
-  ribbon(c, 1200, -.063, black, gold, card.subtitle);
-  box(c, paper, 0, 1337, 1080, 583);
-  label(c, card.title, 1454, 124, black);
-  box(c, black, 85, 1560, 910, 4);
+  ribbon(c, 1152, -.063, black, gold, card.subtitle);
+  box(c, paper, 0, 1288, 1080, 632);
+  heroHeading(c, card, black, 1358, "#6336ca");
+  heroTitle(c, card.title, 1468, 118, black);
+  box(c, black, 85, 1575, 910, 4);
   stats(c, card, 1680, black, "#6336ca");
 }
 
@@ -249,10 +273,12 @@ function month(c: C, card: ArtCard, scene: Extract<Scene,{kind:"month"}>, p: num
     box(c, "#ffabd1", 0, 0, 66, 1950);
     c.restore();
   }
-  header(c, card, black);
-  label(c, card.title, 364, 155, black);
+  heroHeading(c, card, black, 220, "#50209a");
+  heroTitle(c, card.title, 347, 146, black);
   c.save();
-  c.translate(540, 998 + 96*(1-ease(p*5)));
+  c.translate(540, 1014);
+  const scale = .89 + .11*ease(p*5);
+  c.scale(scale,scale);
   c.rotate(-.09 + .04*wave(p));
   box(c, black,-421,-427,890,926,55);
   box(c, black,-445,-461,890,926,55);
@@ -283,9 +309,9 @@ function month(c: C, card: ArtCard, scene: Extract<Scene,{kind:"month"}>, p: num
 function weekday(c: C, card: ArtCard, scene: Extract<Scene,{kind:"weekday"}>, p: number) {
   const mint = "#67ffc7";
   box(c, "#081925", 0, 0, 1080, 1920);
-  header(c, card, mint);
-  label(c, card.title, 357, 190, mint);
-  label(c, card.subtitle, 531, 75, paper);
+  heroHeading(c, card, mint, 216, paper);
+  heroTitle(c, card.title, 354, 170, mint);
+  label(c, card.subtitle, 512, 75, paper);
   const peak = scene.means[scene.top];
   for (let i = 0; i < 7; i++) {
     const x = 144 + i*132;
@@ -311,7 +337,7 @@ function weekday(c: C, card: ArtCard, scene: Extract<Scene,{kind:"weekday"}>, p:
 
 function streak(c: C, card: ArtCard, p: number) {
   box(c, gradient(c, 0, 1920, "#1a1026","#5b1223","#ee3918"), 0,0,1080,1920);
-  header(c, card, paper);
+  header(c, paper, card.eyebrow);
   for (let i=0;i<60;i++) {
     const x = (i*307)%1080 + wave(2*p+i*.1)*36;
     const y = 1220 - (i*413+p*1040)%1040;
@@ -355,7 +381,7 @@ function workouts(c: C, card: ArtCard, p: number) {
   star(c, gold,540,y,730,15,.46,.15*p);
   star(c, paper,540,y,545,11,.61,-.19*p);
   c.restore();
-  header(c, card, black);
+  header(c, black, card.eyebrow);
   c.save();
   c.translate(540,y + 46*wave(2*p));
   c.rotate(-.27 + .11*wave(2*p));
@@ -386,7 +412,7 @@ function workouts(c: C, card: ArtCard, p: number) {
 
 function time(c: C, card: ArtCard, p: number) {
   box(c, lime,0,0,1080,1920);
-  header(c,card,black);
+  header(c,black,card.eyebrow);
   label(c,card.subtitle.toUpperCase(),290,102,black);
   c.save();
   c.translate(540,997);
@@ -423,7 +449,7 @@ function time(c: C, card: ArtCard, p: number) {
 
 function energy(c: C, card: ArtCard, p: number) {
   box(c,gradient(c,0,1920,"#241250","#6819cf","#151246"),0,0,1080,1920);
-  header(c,card,paper);
+  header(c,paper,card.eyebrow);
   for (let i=0;i<19;i++) {
     c.save();
     c.translate(540,827);
@@ -446,19 +472,18 @@ function energy(c: C, card: ArtCard, p: number) {
 function style(c: C, card: ArtCard, scene: Extract<Scene,{kind:"style"}>, p: number) {
   const foil = gradient(c,0,1920,"#9490ff","#96fff6","#fbe3fc","#ff95ce","#a394fa");
   box(c,foil,0,0,1080,1920);
-  header(c,card,black);
   c.save();
   c.translate(540,878);
   c.rotate(.045*wave(p)-.045);
   box(c,black,-435,-623,922,1324,68);
   box(c,black,-461,-652,922,1324,68);
   box(c,paper,-444,-635,888,1290,53);
-  box(c,black,-416,-607,832,890,38);
+  box(c,black,-416,-607,832,838,38);
   for (let i=0;i<34;i++) {
-    star(c, [pink,paper,"#83f7ff"][i%3], (i*173)%768-384, (i*301)%775-538, 14+10*wave(p*2+i*.35));
+    star(c, [pink,paper,"#83f7ff"][i%3], (i*173)%768-384, (i*301)%724-538, 14+10*wave(p*2+i*.35));
   }
-  c.save();
-  c.translate(0,-164+18*wave(2*p));
+  c.translate(0,-188+18*wave(2*p));
+  c.scale(.93,.93);
   c.rotate(.12*wave(p));
   switch (scene.style) {
     case "Weekend Warrior":
@@ -496,24 +521,24 @@ function style(c: C, card: ArtCard, scene: Extract<Scene,{kind:"style"}>, p: num
   }
   shape(c,"M-83 118 Q0 188 87 106",null,black,22);
   c.restore();
-  label(c,card.title,426,118,black,820,0);
-  label(c,card.subtitle,557,55,black,766,0,620);
-  c.restore();
   star(c,paper,103,479,98);
-  star(c,paper,941,1396,85);
-  stats(c,card,1688,black);
+  star(c,paper,941,1080,85);
+  heroHeading(c, card, black, 1200, "#6336ca", 780);
+  heroTitle(c,card.title,1310,106,black,780);
+  label(c,card.subtitle,1425,55,black,766,540,620);
+  stats(c,card,1710,black);
 }
 
 function summary(c: C, card: ArtCard, p: number) {
   box(c,black,0,0,1080,1920);
-  header(c,card,paper);
   c.save();
   c.beginPath();
   c.rect(0,154,1080,540);
   c.clip();
-  confetti(c,p,[lime,pink,gold,"#8273ff","#53f5dc"]);
+  confetti(c,p,[lime,pink,gold,"#8273ff","#53f5dc"],true);
   c.restore();
-  label(c,card.title,384,245,paper,932);
+  heroHeading(c, card, paper, 220, lime);
+  heroTitle(c,card.title,390,222,paper,932);
   ribbon(c,625,-.064,lime,black,card.subtitle);
   const rows = Math.ceil(card.stats.length/2);
   const h = Math.min(448,920/Math.max(1,rows));

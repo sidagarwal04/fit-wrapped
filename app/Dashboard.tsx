@@ -6,6 +6,8 @@ import { Activity, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Dumbbel
 import { summarize, type Day, type Source } from "../lib/recap";
 import { buckets, highlights, periods, type Unit } from "../lib/periods";
 import { copy } from "../lib/copy";
+import { displayName, limitName, nameLabels, personalizeCards } from "../lib/personalization";
+import styles from "./wrapName.module.css";
 
 const Story = dynamic(() => import("./Story"));
 const StoryCover = dynamic(() => import("./StoryCover"));
@@ -25,6 +27,10 @@ export default function Dashboard({ account, locale, selectTab, change }: {
   const [unit,setUnit] = useState<Unit>("year");
   const [anchor,setAnchor] = useState(days.at(-1)?.date ?? "");
   const [playing,setPlaying] = useState(false);
+  // Keep the name in this dashboard only, never in the saved activity session.
+  const [nameInput,setNameInput] = useState("");
+  const name = displayName(nameInput);
+  const [nameLabel,nameHint] = nameLabels(locale);
   const ranges = useMemo(() => periods(days, unit, locale, t),[days,unit,locale,t]);
   const singleYear = unit === "year" && ranges.length === 1;
   const i = Math.max(0,ranges.findIndex(r => anchor >= r.from && anchor <= r.to));
@@ -32,7 +38,8 @@ export default function Dashboard({ account, locale, selectTab, change }: {
   const selected = useMemo(() => days.filter(d => d.date >= period.from && d.date <= period.to),[days,period]);
   const data = useMemo(() => summarize(selected,period),[selected,period]);
   const result = useMemo(() => data && highlights(data,period.label,locale,t),[data,period,locale,t]);
-  const chart = data ? buckets(data,unit,locale) : [];
+  const cards = useMemo(() => personalizeCards(result?.cards ?? [],name),[result,name]);
+  const chart = useMemo(() => data ? buckets(data,unit,locale) : [],[data,unit,locale]);
   const max = Math.max(...chart.map(x => x.steps),1);
   const fmt = (n:number) => n.toLocaleString(locale);
   const sourceName = source === "Local" ? t.data : source;
@@ -79,11 +86,17 @@ export default function Dashboard({ account, locale, selectTab, change }: {
               })}
             </div>
             <section className="wrap-preview">
-              <div className="wrap-cover"><StoryCover card={result.cards[0]}/></div>
+              <div className="wrap-cover"><StoryCover card={cards[0]}/></div>
               <div className="wrap-details">
                 <span>{sourceName} · {period.label}</span>
-                <h2>Fit Wrapped</h2>
+                <h2>{!name ? "Fit Wrapped" : locale === "en" ? <><bdi>{name}</bdi>’s Fitness Wrapped</> : <><bdi>{name}</bdi> · Fit Wrapped</>}</h2>
                 <p>{t.tracked}: {fmt(data.days.length)}</p>
+                <div className={styles.field}>
+                  <label htmlFor="wrap-name">{nameLabel}</label>
+                  <input id="wrap-name" dir="auto" autoComplete="off" spellCheck={false} aria-describedby="wrap-name-hint"
+                    value={nameInput} onChange={e => setNameInput(limitName(e.target.value))} onBlur={() => setNameInput(name)}/>
+                  <small id="wrap-name-hint">{nameHint}</small>
+                </div>
                 <button onClick={() => setPlaying(true)} aria-haspopup="dialog" className="action"><Play fill="currentColor"/>{t.play}</button>
               </div>
             </section>
@@ -98,7 +111,7 @@ export default function Dashboard({ account, locale, selectTab, change }: {
                   </div>)}
               </div>
             </section>}
-            {playing && <Story cards={result.cards} close={() => setPlaying(false)} t={t}/>}
+            {playing && <Story cards={cards} close={() => setPlaying(false)} t={t}/>}
           </div>}
       </>}
   </main>;

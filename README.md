@@ -30,6 +30,10 @@ Open [localhost:3000](http://localhost:3000) and choose a starting point:
 
 Local activity files and photos stay in your browser. Google Health imports pass through the server once per connection. The app does not save the imported activity history on the server. Optional goal syncing and matchups store the records described [below](#goals-and-matchups).
 
+After a Google Health or file import, Fit Wrapped temporarily keeps daily totals, workouts, the source and the selected dashboard tab in this tab’s `sessionStorage`. A normal or hard refresh restores that snapshot without a new sign-in or file selection. It does not store credentials, raw files, photos or demo activity there. This is not a live Google session: reconnect or import again to update the data. If browser storage is blocked or full, the current view still works but may not survive a refresh.
+
+Choose **Exit** to clear the activity snapshot before leaving a shared device. Starting another Google connection or choosing another file also clears the previous snapshot. Closing a tab normally ends its session, but browsers can copy or restore tabs. Exit affects this tab only; it doesn’t revoke Google access or delete goals or matchup records.
+
 Never commit `.env.local`, downloaded OAuth credentials, personal exports or `.fit-data/`. Use synthetic records in tests, screenshots and bug reports.
 
 ## Enable Google Health

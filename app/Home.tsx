@@ -7,6 +7,7 @@ import { demoDays, summarize, YEAR, type Day } from "../lib/recap";
 import { highlights } from "../lib/periods";
 import type { ArtCard } from "../lib/artwork";
 import { copy, languages } from "../lib/copy";
+import { activitySession } from "../lib/activity-session";
 import { Athlete, Brand, Google } from "./Brand";
 import Dashboard, { type Account, type Tab } from "./Dashboard";
 
@@ -32,6 +33,7 @@ export default function Home({ configured }: { configured:boolean }) {
   const [error,setError] = useState("");
   const [menu,setMenu] = useState(false);
   const [invite,setInvite] = useState<string>();
+  const initialized = useRef(false);
   const destination = useRef<Tab>("overview");
   const dialog = useRef<HTMLDialogElement>(null);
   const file = useRef<HTMLInputElement>(null);
@@ -51,14 +53,22 @@ export default function Home({ configured }: { configured:boolean }) {
     setPanel("error");
   }
   function rememberDestination() {
-    try {
-      sessionStorage.setItem("fit-invite",invite || "");
-      sessionStorage.setItem("fit-destination",destination.current);
-    } catch { /* Storage may be unavailable. */ }
+    activitySession.beginGoogle(destination.current,destination.current === "matchups" ? invite : undefined);
+    setAccount(undefined);
+  }
+  function clearShortcut(tab:Tab) {
+    // Don't let the original shortcut override a later tab choice on reload.
+    const url = new URL(location.href);
+    url.searchParams.delete("view");
+    if (tab !== "matchups") url.searchParams.delete("invite");
+    if (url.href !== location.href) history.replaceState(null,"",url);
   }
   function open(days:Day[],source:Account["source"],tab:Tab,invitation?:string) {
     if (!days.length) return fail("empty");
-    setAccount({days, source, tab, invite:invitation});
+    const next = {days, source, tab, invite:invitation};
+    activitySession.save(next);
+    clearShortcut(tab);
+    setAccount(next);
     setMenu(false);
     setPanel(undefined);
     window.scrollTo(0,0);
@@ -88,6 +98,10 @@ export default function Home({ configured }: { configured:boolean }) {
       setPanel("data");
       return;
     }
+    if (account.days.length) {
+      activitySession.selectTab(tab);
+      clearShortcut(tab);
+    }
     setAccount({...account,tab});
   }
   function goHome() {
@@ -97,6 +111,7 @@ export default function Home({ configured }: { configured:boolean }) {
     window.scrollTo(0,0);
   }
   function exit() {
+    activitySession.clear();
     setAccount(undefined);
     setPanel(undefined);
     setInvite(undefined);
@@ -105,30 +120,24 @@ export default function Home({ configured }: { configured:boolean }) {
     window.scrollTo(0,0);
   }
   useEffect(() => {
+    // Consume the one-time callback only once, including in React Strict Mode.
+    if (initialized.current) return;
+    initialized.current = true;
     const url = new URL(location.href);
-    const callback = url.hash === "#connected" || url.hash.startsWith("#error=");
-    let invitation = url.searchParams.get("invite") || undefined;
-    let view = url.searchParams.get("view");
+    const {callback,invite:invitation,tab,activity} = activitySession.restore(url);
     try {
       const choice = localStorage.getItem("fit-lang") || navigator.language.split("-")[0];
       if (Object.hasOwn(languages,choice)) setLocale(choice);
-      if (callback) {
-        invitation = sessionStorage.getItem("fit-invite") || undefined;
-        view = sessionStorage.getItem("fit-destination");
-        sessionStorage.removeItem("fit-invite");
-        sessionStorage.removeItem("fit-destination");
-      }
     } catch { /* Browser storage is optional for local stories. */ }
     if (invitation) setInvite(invitation);
-    const tab = invitation ? "matchups" : view === "goals" || view === "matchups" || view === "workouts" ? view : "overview";
-    if (!callback && !view && !invitation) return;
     destination.current = tab;
     if (!callback) {
-      if (tab === "goals" || tab === "matchups") setAccount({days:[],source:"Local",tab,invite:invitation});
-      else if (view) setPanel("data");
+      if (activity) setAccount({...activity,tab,invite:invitation});
+      else if (tab === "goals" || tab === "matchups") setAccount({days:[],source:"Local",tab,invite:invitation});
+      else if (url.searchParams.get("view")) setPanel("data");
       return;
     }
-    history.replaceState(null,"","/");
+    history.replaceState(null,"",invitation ? `/?invite=${encodeURIComponent(invitation)}` : "/");
     if (url.hash !== "#connected") return fail(url.hash.slice(7));
     setPanel("connecting");
     fetch("/api/google",{method:"POST",headers:{"x-timezone-offset":String(new Date().getTimezoneOffset())}})
@@ -144,6 +153,8 @@ export default function Home({ configured }: { configured:boolean }) {
   },[panel]);
 
   async function takeout(input:File) {
+    activitySession.clear();
+    setAccount(undefined);
     setPanel("loading");
     try {
       const {readImport} = await import("../lib/import");
@@ -235,6 +246,7 @@ export default function Home({ configured }: { configured:boolean }) {
         {panel === "google" && <>
           {configured && <p>{t.healthRequired}</p>}
           <p>{t.googleInfo}</p>
+          {configured && <p>{t.sessionInfo}</p>}
           <a className="inline" href={healthConnectHelp} target="_blank" rel="noreferrer">Google Fit &amp; Health Connect ↗</a>
           {configured ?
             <a className="action primary" href={googleStart} onClick={rememberDestination}><span className="g"><Google/></span>{t.google}</a>
@@ -265,6 +277,7 @@ export default function Home({ configured }: { configured:boolean }) {
           <p><b>Google Fit · </b><a className="inline" href="https://takeout.google.com/" target="_blank" rel="noreferrer">Takeout ↗</a><br/>{t.fitFile}</p>
           <p><b>Apple Health</b><br/>{t.appleFile}</p>
           <small><ShieldCheck size={17}/>{t.local}</small>
+          <p>{t.sessionInfo}</p>
           <input hidden type="file" accept=".zip,.csv,.xml" ref={file} onChange={e => {
             const input = e.target.files?.[0];
             if(input) void takeout(input);
@@ -278,7 +291,9 @@ export default function Home({ configured }: { configured:boolean }) {
           {google}{upload}{!account && preview}
         </>}
         {panel === "privacy" && <>
-          <p>Local files and photos stay in your browser. Google Health activity passes through our server once. Sign-in uses temporary cookies; we don’t request offline access or store your workout history. Exit to clear the current activity view.</p>
+          <p>Local files and photos stay in your browser. Google Health activity passes through our server once per import. Sign-in uses temporary cookies. We don’t request offline access or save activity history on our server.</p>
+          <p>To restore your dashboard after a refresh, this tab temporarily keeps imported daily totals, workouts, the data source and your last dashboard tab in browser session storage. This snapshot doesn’t include credentials or update automatically. Reconnect or import again for new data.</p>
+          <p>Choose <b>{t.leave}</b> to clear this tab’s snapshot, especially on a shared device. Browsers may restore closed tabs. If session storage is blocked or full, you may need to import again after refreshing.</p>
           <p>Goals are local by default. If you enable sync, the server stores your targets and activity labels, not your progress. Anyone with the pairing code can read, edit or delete those goals. You can delete the synced copy in Goals.</p>
           <p>Matchups use a membership cookie. The server stores challenge settings, your alias and the totals you explicitly share. Members see your alias and submitted totals. Leave a matchup or delete it as host to remove those records.</p>
           <p>Google data use follows the <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noreferrer">Google API Services User Data Policy</a>, including Limited Use. <a href="https://myaccount.google.com/connections" target="_blank" rel="noreferrer">Revoke access</a>.</p>

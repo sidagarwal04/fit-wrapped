@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Check, CircleGauge, Download, ImagePlus, LockKeyhole, ReceiptText, Share2, Sparkles, Ticket, X } from "lucide-react";
-import { downloadFile, palette, renderImage, type ArtCard, type Design } from "../lib/artwork";
+import { downloadFile, palette, renderImage, storyLabel as describeCard, type ArtCard, type Design } from "../lib/artwork";
 import { studioLabels } from "./studioLabels";
 import styles from "./studio.module.css";
 
@@ -122,9 +122,7 @@ export default function Studio({ card, storyLabel, close }: { card: ArtCard; sto
         </div>
         <div className={styles.stage}>
           <canvas ref={canvas} width={1080} height={1920} role="img"
-            aria-label={`${labels.preview}: ${visible.eyebrow}. ${visible.title}. ${visible.subtitle}. ${
-              visible.stats.map(s => `${s.label}: ${s.value}`).join(". ")
-            }`} />
+            aria-label={`${labels.preview}: ${describeCard(visible)}`} />
         </div>
         <div className={styles.controls}>
           <fieldset>
