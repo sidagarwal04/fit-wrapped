@@ -1,0 +1,72 @@
+# Fit Wrapped
+
+Turn your Google Fit, Apple Health or Google Health activity into a shareable year in review. Explore your busiest days, longest streaks and favorite workouts, then create a story or a personalized workout card.
+
+- Explore weekly, monthly, yearly and all-time trends across recorded days.
+- Set activity goals and challenge friends in private matchups.
+- Customize cards with your own photos and export images or video in supported browsers.
+- Choose from 11 interface languages.
+
+Built with Next.js, React and TypeScript. Fit Wrapped is an independent project, not affiliated with Google, Fitbit or Apple.
+
+## Run locally
+
+With Node.js 22 or newer and npm installed:
+
+```sh
+git clone https://github.com/sidagarwal04/fit-wrapped.git
+cd fit-wrapped
+npm ci
+npm run dev
+```
+
+Open [localhost:3000](http://localhost:3000) and choose a starting point:
+
+- **Try demo** plays a story using two years of synthetic data. Close the story to explore the dashboard.
+- **Import data** reads Google Fit Takeout or Apple Health exports in your browser. No credentials or Google Health profile are required.
+- **Continue with Google** requests one year of data through Google Health. This optional integration requires the setup below.
+
+## Data privacy
+
+Local activity files and photos stay in your browser. Google Health imports pass through the server once per connection. The app does not save the imported activity history on the server. Optional goal syncing and matchups store the records described [below](#goals-and-matchups).
+
+Never commit `.env.local`, downloaded OAuth credentials, personal exports or `.fit-data/`. Use synthetic records in tests, screenshots and bug reports.
+
+## Enable Google Health
+
+1. Follow [Google’s setup guide](https://developers.google.com/health/setup) to enable the **Google Health API** in a Google Cloud project. This is not the legacy Fitness API.
+2. Configure the OAuth consent screen in Google Auth Platform. For testing, add your Google account under **Audience → Test users**. Under **Data Access**, add only `https://www.googleapis.com/auth/googlehealth.activity_and_fitness.readonly`.
+3. Create an OAuth **Web application** client. Add this exact authorized redirect URI: `http://localhost:3000/api/google`.
+4. Copy `.env.example` to `.env.local`. Fill in `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` from the web client. Keep `APP_ORIGIN=http://localhost:3000` without a trailing slash. Restart the server and use the same origin in your browser. Never commit credentials or put the secret in a `NEXT_PUBLIC_` variable.
+5. Choose **Continue with Google**, select a year, and consent. The server [checks the account](https://developers.google.com/health/reference/rest/v4/users/getIdentity) before requesting activity. If the account is unlinked, choose [Connect Google Health](https://fitbit.google.com/auth/signup) to create a profile or migrate Fitbit with the same Google account. Return and choose **Try again** to reconnect for the selected year.
+6. For Google Fit on Android, [connect Google Health to Health Connect](https://support.google.com/googlehealth/answer/14506680) and allow historical activity before importing. Check your recorded days and totals; linking alone doesn’t guarantee access to all Google Fit history. To skip Google Health or load multiple years, use **Import data** with a Fit Takeout export.
+
+The server uses OAuth authorization code flow with PKCE, a state check and temporary HttpOnly cookies. No refresh token is requested. [Daily rollups](https://developers.google.com/health/aggregate-data) use calendar days, reconciled sources and half-open windows of at most 90 days (14 for active minutes). Distances come from `millimetersSum`, not a step-length estimate. Missing step days are excluded from averages and break 10,000-step streaks. Optional streams may be unavailable. No background device access; reconnect or reimport to update activity.
+
+## Import and sharing
+
+- At [Takeout](https://takeout.google.com/), deselect all, select **Fit** only, and create a ZIP export. Choose the ZIP for daily data and available JSON/TCX sessions. Alternatively use the English `Daily activity metrics.csv` summary (up to 8 MB). Expected columns: `Date` (`YYYY-MM-DD`), `Step count`, optionally `Distance (m)` and `Move Minutes count`. A daily CSV cannot reconstruct individual workouts. Google Health/Fitbit archives are different.
+- Apple Health: **Profile → Export All Health Data**, then choose the ZIP or `export.xml`. Files are processed locally in chunks. Overlapping device samples are reconciled approximately; totals may differ from Health. No direct HealthKit connection.
+- Week, month, year and all-time views cover the loaded data only. Open a recorded workout or customize a story page to select a layout, background, color and stats. PNG and native file sharing depend on browser support; video requires canvas capture and MediaRecorder. Keep the tab visible during export. Video uses animated poster layouts, without music.
+- The manifest declares shortcuts to steps, workouts, goals and matchups for supporting installed browsers. They are not native iOS widgets. The interface includes 11 languages; legal notices, some error text and uncommon activity names remain in English.
+
+## Goals and matchups
+
+- [Goals](http://localhost:3000/?view=goals) stay local by default, with separate demo targets. Export/import JSON or enable optional cross-device sync. Treat the pairing code like a password: holders can read, change or delete the synced goals. Sync shares only targets and activity labels, not activity history. Disconnecting locally is distinct from deleting the server copy.
+- [Matchups](http://localhost:3000/?view=matchups) use invitation links and a browser membership cookie, not Google identity. Participants explicitly submit an aggregate score before a round ends. Standings use UTC dates, and refresh while open. Scores are self-reported, not independently verified. Demo scores cannot be submitted. Leave or delete a matchup before clearing the membership cookie to remove your records.
+- For cross-device use, everyone must reach the same HTTPS origin. The app uses a **single Node server with persistent writable `.fit-data/` storage** for challenges and synced goals. Keep it private, outside any static asset directory. Replace the filesystem store with a shared transactional database before using ephemeral/serverless or multi-host deployments.
+
+## Checks and launch
+
+- `npm test` runs deterministic recap, import, export, goal, matchups, localization and mocked Google API tests. It does not contact Google.
+- `npm run typecheck` and `npm run build` check the application. `npm start` serves a production build.
+- Use a server-capable host, configure a separate production OAuth client and set `APP_ORIGIN` to the HTTPS origin. Register `<origin>/api/google` with that client. Exclude query strings and response bodies from logs, particularly on the callback route.
+- Before opening Google access to the public, review the [developer checklist](https://developers.google.com/health/developer-checklist) and [verification requirements](https://developers.google.com/health/app-verification). Provide public privacy and terms URLs, confirm disclosures and complete any required reviews. The in-app disclosures are not a substitute for verification.
+
+## Contributing
+
+Keep changes focused, add tests for new behavior and run `npm test`, `npm run typecheck` and `npm run build` before submitting a pull request. For interface changes, check the demo on both phone and desktop layouts.
+
+## License
+
+[MIT](LICENSE) © 2026 Siddhant Agarwal.

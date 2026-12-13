@@ -1,0 +1,297 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import {
+  Activity, Bike, BicepsFlexed, ChevronDown, Clock3, Dumbbell, Flame, Footprints,
+  Gauge, ListFilter, Route, Search, Share2, Timer, Trophy, Waves, Zap,
+} from "lucide-react";
+import type { ArtCard } from "../lib/artwork";
+import type { Day, Workout } from "../lib/recap";
+import { recorded, sessions, workoutStats, workoutTrend, type WorkoutMetric } from "../lib/workouts";
+import Studio from "./Studio";
+import s from "./workouts.module.css";
+
+type Props = { days: Day[]; locale: string; period: string };
+type Four = [string, string, string, string];
+function labels(
+  [all, search, feed, share]: Four,
+  [count, minutes, meters, pace, kcal, steps]: [...Four, string, string],
+  [peak, fastest, average, coverage]: Four,
+  [empty, none, reset, more]: Four,
+  [Running, Walking, Cycling, Strength, Swimming, Yoga, HIIT, Other]: [...Four, ...Four],
+) {
+  return {
+    all, search, feed, share, count, minutes, meters, pace, kcal, steps, peak, fastest, average,
+    coverage, empty, none, reset, more, types: { Running, Walking, Cycling, Strength, Swimming, Yoga, HIIT, Other },
+  };
+}
+const copy: Record<string, ReturnType<typeof labels>> = {
+  en: labels(
+    ["All activities", "Search by activity or date", "Workout history", "Share workout"],
+    ["Workouts", "Duration", "Distance", "Pace", "Energy", "Steps"],
+    ["Peak", "Fastest pace", "Avg. duration", "Workouts with data"],
+    ["No workouts recorded for this period", "No matching workouts", "Clear filters", "Show more"],
+    ["Running", "Walking", "Cycling", "Strength", "Swimming", "Yoga", "HIIT", "Other"]),
+  es: labels(
+    ["Todas las actividades", "Buscar por actividad o fecha", "Historial de entrenamientos", "Compartir entrenamiento"],
+    ["Entrenamientos", "Duración", "Distancia", "Ritmo", "Energía", "Pasos"],
+    ["Máximo", "Mejor ritmo", "Duración media", "Entrenamientos con datos"],
+    ["No hay entrenamientos registrados en este período", "Sin resultados", "Borrar filtros", "Ver más"],
+    ["Carrera", "Caminata", "Ciclismo", "Fuerza", "Natación", "Yoga", "HIIT", "Otro"]),
+  fr: labels(
+    ["Toutes les activités", "Rechercher une activité ou une date", "Historique des entraînements", "Partager l’entraînement"],
+    ["Entraînements", "Durée", "Distance", "Allure", "Énergie", "Pas"],
+    ["Maximum", "Meilleure allure", "Durée moyenne", "Entraînements avec données"],
+    ["Aucun entraînement enregistré sur cette période", "Aucun résultat", "Effacer les filtres", "Voir plus"],
+    ["Course à pied", "Marche", "Vélo", "Musculation", "Natation", "Yoga", "HIIT", "Autre"]),
+  ja: labels(
+    ["すべての種目", "種目または日付で検索", "ワークアウト履歴", "ワークアウトを共有"],
+    ["ワークアウト", "時間", "距離", "ペース", "消費エネルギー", "歩数"],
+    ["最大", "最速ペース", "平均時間", "データのあるワークアウト"],
+    ["この期間に記録されたワークアウトはありません", "条件に合うワークアウトはありません", "絞り込みを解除", "もっと見る"],
+    ["ランニング", "ウォーキング", "サイクリング", "筋力トレーニング", "水泳", "ヨガ", "HIIT", "その他"]),
+  de: labels(
+    ["Alle Aktivitäten", "Nach Aktivität oder Datum suchen", "Trainingsverlauf", "Training teilen"],
+    ["Trainings", "Dauer", "Distanz", "Tempo", "Energie", "Schritte"],
+    ["Höchstwert", "Bestes Tempo", "Ø Dauer", "Trainings mit Daten"],
+    ["Keine Trainings in diesem Zeitraum aufgezeichnet", "Keine passenden Trainings", "Filter löschen", "Mehr anzeigen"],
+    ["Laufen", "Gehen", "Radfahren", "Krafttraining", "Schwimmen", "Yoga", "HIIT", "Sonstige"]),
+  nl: labels(
+    ["Alle activiteiten", "Zoek op activiteit of datum", "Trainingsgeschiedenis", "Training delen"],
+    ["Trainingen", "Duur", "Afstand", "Tempo", "Energie", "Stappen"],
+    ["Hoogste waarde", "Snelste tempo", "Gemiddelde duur", "Trainingen met gegevens"],
+    ["Geen trainingen vastgelegd in deze periode", "Geen trainingen gevonden", "Filters wissen", "Meer tonen"],
+    ["Hardlopen", "Wandelen", "Fietsen", "Krachttraining", "Zwemmen", "Yoga", "HIIT", "Overig"]),
+  cs: labels(
+    ["Všechny aktivity", "Hledat podle aktivity nebo data", "Historie tréninků", "Sdílet trénink"],
+    ["Tréninky", "Délka", "Vzdálenost", "Tempo", "Energie", "Kroky"],
+    ["Maximum", "Nejrychlejší tempo", "Průměrná délka", "Tréninky s údaji"],
+    ["V tomto období nebyly zaznamenány žádné tréninky", "Žádné odpovídající tréninky", "Zrušit filtry", "Zobrazit více"],
+    ["Běh", "Chůze", "Cyklistika", "Silový trénink", "Plavání", "Jóga", "HIIT", "Ostatní"]),
+  it: labels(
+    ["Tutte le attività", "Cerca per attività o data", "Cronologia allenamenti", "Condividi allenamento"],
+    ["Allenamenti", "Durata", "Distanza", "Passo", "Energia", "Passi"],
+    ["Massimo", "Passo migliore", "Durata media", "Allenamenti con dati"],
+    ["Nessun allenamento registrato in questo periodo", "Nessun risultato", "Rimuovi filtri", "Mostra altro"],
+    ["Corsa", "Camminata", "Ciclismo", "Forza", "Nuoto", "Yoga", "HIIT", "Altro"]),
+  ko: labels(
+    ["모든 활동", "활동 또는 날짜로 검색", "운동 기록", "운동 공유"],
+    ["운동 횟수", "운동 시간", "거리", "페이스", "에너지", "걸음 수"],
+    ["최고 기록", "가장 빠른 페이스", "평균 운동 시간", "데이터가 있는 운동"],
+    ["이 기간에 기록된 운동이 없습니다", "검색 결과가 없습니다", "필터 초기화", "더 보기"],
+    ["달리기", "걷기", "사이클링", "근력 운동", "수영", "요가", "HIIT", "기타"]),
+  pt: labels(
+    ["Todas as atividades", "Buscar por atividade ou data", "Histórico de treinos", "Compartilhar treino"],
+    ["Treinos", "Duração", "Distância", "Ritmo", "Energia", "Passos"],
+    ["Máximo", "Melhor ritmo", "Duração média", "Treinos com dados"],
+    ["Nenhum treino registrado neste período", "Nenhum treino encontrado", "Limpar filtros", "Ver mais"],
+    ["Corrida", "Caminhada", "Ciclismo", "Força", "Natação", "Ioga", "HIIT", "Outro"]),
+  ru: labels(
+    ["Все занятия", "Поиск по занятию или дате", "История тренировок", "Поделиться тренировкой"],
+    ["Тренировки", "Длительность", "Расстояние", "Темп", "Энергия", "Шаги"],
+    ["Максимум", "Лучший темп", "Средняя длительность", "Тренировки с данными"],
+    ["За этот период нет записанных тренировок", "Тренировки не найдены", "Сбросить фильтры", "Показать ещё"],
+    ["Бег", "Ходьба", "Велоспорт", "Силовая тренировка", "Плавание", "Йога", "ВИИТ", "Другое"]),
+};
+
+const metrics = ["count", "minutes", "meters", "pace", "kcal"] as const;
+const icons = { count: Dumbbell, minutes: Clock3, meters: Route, pace: Gauge, kcal: Flame };
+const activities = new Map(Object.entries({
+  Running: Activity, Walking: Footprints, Cycling: Bike, Strength: BicepsFlexed, Swimming: Waves, HIIT: Zap,
+}));
+const pageSize = 15;
+
+function presentation(locale: string) {
+  const text = copy[locale] ?? copy.en;
+  const names = new Map(Object.entries(text.types));
+  const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format;
+  const unit = (unit: string, maximumFractionDigits = 0) =>
+    new Intl.NumberFormat(locale, { style: "unit", unit, maximumFractionDigits }).format;
+  const hour = unit("hour"), minute = unit("minute"), second = unit("second", 1);
+  const km = unit("kilometer", 2), meter = unit("meter", 1);
+  const date = (options: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat(locale, { ...options, timeZone: "UTC" }).format;
+  const full = date({ dateStyle: "full" }), short = date({ dateStyle: "medium" });
+  const time = date({ timeStyle: "short" });
+  const duration = (minutes: number) => {
+    if (minutes < 1) return second(minutes * 60);
+    const total = Math.round(minutes);
+    if (total < 60) return minute(total);
+    return [hour(Math.floor(total / 60)), total % 60 ? minute(total % 60) : ""].join(" ").trim();
+  };
+  function format(metric: WorkoutMetric, value: number) {
+    switch (metric) {
+      case "count": return number(value);
+      case "minutes": return duration(value);
+      case "meters": return value < 1000 ? meter(value) : km(value / 1000);
+      case "kcal": return `${number(value)} ${locale === "ru" ? "ккал" : "kcal"}`;
+      case "pace": {
+        const seconds = Math.round(value);
+        return `${number(Math.floor(seconds / 60))}:${String(seconds % 60).padStart(2, "0")} /${locale === "ru" ? "км" : "km"}`;
+      }
+    }
+  }
+  function when(w: Workout, long = false) {
+    const day = (long ? full : short)(Date.parse(w.date));
+    const stamp = w.time && Date.parse(`${w.date}T${w.time}Z`);
+    return typeof stamp === "number" && Number.isFinite(stamp) ? `${day} · ${time(stamp)}` : day;
+  }
+  return { text, format, number, when, date, name: (type: string) => names.get(type) ?? type };
+}
+type Presentation = ReturnType<typeof presentation>;
+
+function Chart({ points, metric, ui }: {
+  points: ReturnType<typeof workoutTrend>; metric: WorkoutMetric; ui: Presentation;
+}) {
+  const [selected, select] = useState<string>();
+  const { format, text } = ui;
+  const { unit } = points[0];
+  const tick = ui.date(unit === "day" ? { day: "numeric", month: "short" }
+    : unit === "month" ? { month: "short", year: "2-digit" } : { year: "numeric" });
+  const bars = points.map(({ date, stats }) => {
+    const value = stats?.[metric].value;
+    return { date, label: tick(Date.parse(date)), value };
+  });
+  const measured = bars.flatMap(({ date, label, value }) => value == null ? [] : [{ date, label, value }]);
+  if (!measured.length) return null;
+  const max = Math.max(...measured.map(bar => bar.value));
+  const peak = measured.reduce((a, b) => {
+    const better = metric === "pace" ? b.value < a.value : b.value > a.value;
+    return better ? b : a;
+  });
+  const current = measured.find(bar => bar.date === selected) ?? peak;
+  const last = bars.length - 1;
+
+  return <div className={s.chart} role="group" aria-label={text[metric]}>
+    <div className={s.readout}>
+      {current === peak && <><Trophy size={17} /> {metric === "pace" ? text.fastest : text.peak} · </>}
+      {current.label} <strong>{format(metric, current.value)}</strong>
+    </div>
+    <div className={s.plot}>
+      <div className={s.scale}><span>{format(metric, max)}</span><span>{ui.number(0)}</span></div>
+      <div className={s.bars} onMouseLeave={() => select(undefined)}>
+        {bars.map(({ date, label, value }, i) => {
+          const edge = i === 0 || i === last;
+          const middle = i === Math.round(last / 2);
+          const show = edge || middle || i === Math.round(last / 4) || i === Math.round(last * 3 / 4);
+          return <div className={s.slot} key={date}>
+            {value != null && <button type="button" aria-label={`${label}: ${format(metric, value)}`}
+              data-active={current.date === date} onClick={() => select(date)} onMouseEnter={() => select(date)}
+              onFocus={() => select(date)} onBlur={() => select(undefined)}>
+              <span style={{ height: `${max ? value / max * 100 : 0}%` }} />
+            </button>}
+            {show && <span className={edge ? s.edge : middle ? s.middle : s.tick}>{label}</span>}
+          </div>;
+        })}
+      </div>
+    </div>
+  </div>;
+}
+
+function Overview({ days, workouts, ui }: { days: Day[]; workouts: Workout[]; ui: Presentation }) {
+  const [chosen, choose] = useState<WorkoutMetric>("minutes");
+  const stats = useMemo(() => workoutStats(workouts), [workouts]);
+  const points = useMemo(() => workoutTrend(days, workouts), [days, workouts]);
+  const { text, format, number } = ui;
+  const singleType = workouts.every(w => w.type === workouts[0].type);
+  const available = metrics.filter(m => stats[m].value != null && (m !== "pace" || singleType));
+  const metric = available.includes(chosen) ? chosen : "minutes";
+  const count = workouts.length;
+
+  return <section className={s.card}>
+    <div className={s.metrics}>
+      {available.map(m => {
+        const Icon = icons[m];
+        const { value, samples } = stats[m];
+        return <button key={m} type="button" aria-pressed={metric === m} onClick={() => choose(m)}>
+          <span><Icon size={18} data-tone={m} />{text[m]}</span>
+          <strong>{format(m, value!)}</strong>
+          {samples < count && <small>{text.coverage}: {number(samples)}/{number(count)}</small>}
+        </button>;
+      })}
+    </div>
+    <Chart key={metric} points={points} metric={metric} ui={ui} />
+    <p className={s.average}><Timer size={16} /> {text.average}: <strong>{format("minutes", stats.minutes.value / count)}</strong></p>
+  </section>;
+}
+
+function Session({ workout: w, ui, share }: { workout: Workout; ui: Presentation; share: (card: ArtCard) => void }) {
+  const { text, format, name, when, number } = ui;
+  const Icon = activities.get(w.type) ?? Activity;
+  const stats = workoutStats([w]);
+  const fields = metrics.flatMap(m => {
+    const value = stats[m].value;
+    return m === "count" || value == null ? [] : [{ label: text[m], value: format(m, value) }];
+  });
+  if (recorded(w.steps)) fields.push({ label: text.steps, value: number(w.steps) });
+  const card: ArtCard = { eyebrow: text.count, title: name(w.type), subtitle: when(w, true), stats: fields };
+  return <details className={s.session}>
+    <summary>
+      <span className={s.badge} data-activity={w.type}><Icon size={22} /></span>
+      <span className={s.identity}><strong>{card.title}</strong><time dateTime={w.date}>{when(w)}</time></span>
+      <span className={s.summary}>
+        <span><Clock3 size={16} />{format("minutes", w.minutes)}</span>
+        {recorded(w.meters) && <span><Route size={16} />{format("meters", w.meters)}</span>}
+        {recorded(w.kcal) && <span><Flame size={16} />{format("kcal", w.kcal)}</span>}
+      </span>
+      <ChevronDown size={19} className={s.arrow} />
+    </summary>
+    <div className={s.details}>
+      <p>{card.subtitle}</p>
+      <dl>{fields.map(({ label, value }) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+      <button type="button" className={s.share} onClick={() => share(card)}><Share2 size={17} />{text.share}</button>
+    </div>
+  </details>;
+}
+
+function Feed({ days, locale, period }: Props) {
+  const [query, setQuery] = useState("");
+  const [type, setType] = useState("");
+  const [limit, setLimit] = useState(pageSize);
+  const [card, share] = useState<ArtCard>();
+  const ui = useMemo(() => presentation(locale), [locale]);
+  const { text, number } = ui;
+  const all = useMemo(() => sessions(days).map((w, id) => ({ ...w, id })), [days]);
+  const types = useMemo(() => [...new Set(all.map(w => w.type))]
+    .sort((a, b) => ui.name(a).localeCompare(ui.name(b), locale)), [all, locale, ui]);
+  const filtered = useMemo(() => {
+    const term = query.trim().toLocaleLowerCase(locale);
+    return all.filter(w => (!type || w.type === type) && (!term ||
+      `${w.type} ${ui.name(w.type)} ${w.date} ${ui.when(w)} ${ui.when(w, true)}`.toLocaleLowerCase(locale).includes(term)));
+  }, [all, locale, query, type, ui]);
+
+  if (!all.length) return <div className={s.empty}>
+    <Dumbbell size={32} /><strong>{text.empty}</strong>{period}
+  </div>;
+
+  return <>
+    <div className={s.filters}>
+      <label><Search size={19} /><input type="search" aria-label={text.search} placeholder={text.search}
+        value={query} onChange={e => { setQuery(e.target.value); setLimit(pageSize); }} /></label>
+      <label><ListFilter size={19} /><select aria-label={text.all} value={type}
+        onChange={e => { setType(e.target.value); setLimit(pageSize); }}>
+        <option value="">{text.all}</option>
+        {types.map(t => <option key={t} value={t}>{ui.name(t)}</option>)}
+      </select></label>
+    </div>
+    {!filtered.length ? <div className={s.empty} role="status">
+      <Search size={28} /><strong>{text.none}</strong>
+      <button type="button" onClick={() => { setQuery(""); setType(""); }}>{text.reset}</button>
+    </div> : <>
+      <Overview days={days} workouts={filtered} ui={ui} />
+      <section className={s.card}>
+        <h2 aria-live="polite">{text.feed} <span>{number(filtered.length)}</span></h2>
+        {filtered.slice(0, limit).map(w =>
+          <Session key={w.id} workout={w} ui={ui} share={share} />)}
+        {limit < filtered.length && <button type="button" className={s.more} onClick={() => setLimit(limit + pageSize)}>
+          {text.more}<ChevronDown size={17} />
+        </button>}
+      </section>
+    </>}
+    {card && <Studio card={card} close={() => share(undefined)} />}
+  </>;
+}
+
+export default function Workouts(props: Props) {
+  return <div className={s.page} lang={props.locale}><Feed key={props.period} {...props} /></div>;
+}
