@@ -50,7 +50,7 @@ const en = {
   fitFile:"Select only Fit in Google Takeout. Choose the ZIP or Daily activity metrics.csv.",
   appleFile:"In Health, open your profile, then Export All Health Data. Choose the ZIP or export.xml.",
   local:"Files are read in this browser and never uploaded.",
-  yearSelect:"Choose a year", importInstead:"Use an export instead", range:"Date range",
+  yearSelect:"Choose a year", importInstead:"Use an import instead", range:"Date range",
   bestMonth:"Best month", day10:"Days with 10K steps", leaderboard:"Challenge friends",
 };
 
