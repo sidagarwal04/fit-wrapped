@@ -29,14 +29,15 @@ const files = {
   duplicate: zip({ [path]: `Date,Step count\n${date},10\n2025-02-03,5` }),
   oversized: zip({ [path]: " ".repeat(8 * 1024 * 1024 + 1) }),
 };
+const recovered = "Added missing days from Google Fit";
 const messages = {
-  normal: "Saved in this browser",
+  normal: recovered,
   unchecked: "This tab only",
   quota: "Couldn’t save for future visits.",
   memory: "Storage unavailable.",
-  stale: "Saved in this browser",
-  legacy: "Saved in this browser",
-  declined: "Added missing days from Google Fit",
+  stale: recovered,
+  legacy: recovered,
+  declined: recovered,
   offline: "Account sync failed.",
   unsupported: "No readable Google Fit export",
   empty: "No new days found",
@@ -119,14 +120,19 @@ async function run(browser, scenario, diskFile) {
     assert.deepEqual(tab, { source: "Google Health", days: [health] });
     if (scenario === "access") {
       await choose();
-      await dialog.getByText(messages.normal).waitFor();
+      await dialog.getByText(recovered).waitFor();
     }
   } else if (scenario === "memory") {
     assert.equal(saved, null);
     assert.equal(tab, null);
-    await dialog.getByText("Added missing days from Google Fit").waitFor();
+    await dialog.getByText(recovered).waitFor();
   } else {
     assert.equal(!!saved, !sync && !["unchecked", "quota"].includes(scenario));
+    if (saved) {
+      assert.equal(await dialog.locator("small").count(), 0);
+      await dialog.getByText("Recorded days: 2", { exact: true }).waitFor();
+      await dialog.getByText("Close", { exact: true }).waitFor();
+    }
     const result = saved ?? tab;
     assert.equal(result.source, "Google Health + Takeout");
     assert.equal(result.days.length, 2);

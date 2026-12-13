@@ -354,7 +354,7 @@ export default function Home({ configured, syncEnabled = false }: { configured:b
         {panel === "recovered" && account && <>
           <p>{t.tracked}: {account.days.length.toLocaleString(locale)}</p>
           {syncStatus === "failed" && <small role="alert">{syncText.failed}</small>}
-          {retention && (!sync || warning) && <small role={warning ? "alert" : "status"}>{privacy.status[retention]}</small>}
+          {retention && retention !== "saved" && (!sync || warning) && <small role={warning ? "alert" : "status"}>{privacy.status[retention]}</small>}
           <button className="action primary" onClick={() => setPanel(undefined)}>{t.close}</button>
         </>}
         {panel === "apple" && account && <AppleImport locale={locale} source={account.source} hasSync={!!sync}
