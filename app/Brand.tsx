@@ -1,14 +1,11 @@
 import { Flame, Footprints } from "lucide-react";
+import Image from "next/image";
 import type { Copy } from "../lib/copy";
 
 export function Brand() {
   return <>
-    <svg aria-hidden="true" viewBox="0 0 44 40" width="40" fill="none" strokeWidth="7" strokeLinecap="round">
-      <path d="M22 35 7 20C-3 9 11-2 20 7l2 2" stroke="#4285f4"/>
-      <path d="M22 9l2-2c9-9 23 2 13 13L22 35" stroke="#0cb681"/>
-      <path d="m12 17 5 5 12-12" stroke="#ffb700"/>
-      <path d="m12 17 5 5" stroke="#fc6156"/>
-    </svg>Fit Wrapped
+    <Image src="/icon.svg" width={40} height={40} alt="" loading="eager" unoptimized/>
+    Fit Wrapped
   </>;
 }
 

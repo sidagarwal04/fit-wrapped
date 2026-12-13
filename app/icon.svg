@@ -1,6 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 40" fill="none" stroke-width="7" stroke-linecap="round">
-  <path d="M22 35 7 20C-3 9 11-2 20 7l2 2" stroke="#4285f4"/>
-  <path d="M22 9l2-2c9-9 23 2 13 13L22 35" stroke="#0cb681"/>
-  <path d="m12 17 5 5 12-12" stroke="#ffb700"/>
-  <path d="m12 17 5 5" stroke="#fc6156"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <defs>
+    <linearGradient id="fold" x1="0" y1="0" x2=".3" y2="1">
+      <stop stop-color="#132b98"/>
+      <stop offset="1" stop-color="#1967ed"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#fold)" d="M12 11 25 15 17 39Q15 45 8 45H1Z"/>
+  <path fill="#1967ed" d="M7 27 12 11Q14.5 3 24 3H47L45 9Q43 15 36 15H23Q12 15 7 27Z"/>
+  <path fill="#0cc9aa" d="M1 45 6 30Q9 21 19 21H38L36 27Q34 33 27 33H17Q6 33 1 45Z"/>
 </svg>

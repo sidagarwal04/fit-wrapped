@@ -201,7 +201,7 @@ dialog::backdrop {background:#10244888;backdrop-filter:blur(7px)}
   .topbar nav {display:none}
   .topbar nav.open {display:flex;position:absolute;top:68px;background:white;box-shadow:0 12px 24px #27396315;left:0;right:0;z-index:3;padding:18px;justify-content:center;gap:20px}
   .logo {font-size:21px;gap:7px}
-  .logo svg {width:32px}
+  .logo img {width:32px;height:auto}
   .utilities {gap:16px}
   .dash-nav button {padding:10px;font-size:14px}
   .dash-nav nav {gap:3px}
@@ -275,7 +275,7 @@ dialog::backdrop {background:#10244888;backdrop-filter:blur(7px)}
 }
 @media(max-width:370px){
   .topbar .secondary svg {display:none}
-  .logo svg {width:26px}
+  .logo img {width:26px}
   .cta {flex-direction:column}
   .cta .action {width:100%}
 }
