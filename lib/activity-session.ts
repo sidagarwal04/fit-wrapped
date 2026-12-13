@@ -1,11 +1,13 @@
 import type { Account, Tab } from "../app/Dashboard";
+import { googleSnapshot } from "./google-refresh";
 import { validDate } from "./import-data";
 import type { Day } from "./recap";
 
 const activityKey = "fit-activity-v1";
 export const savedActivityKey = "fit-saved-activity-v1";
 const tabKey = "fit-tab";
-const fields = ["source","days","date","steps","missingSteps","meters","minutes","kcal","workouts","type","time"];
+const fields = ["source","days","date","steps","missingSteps","meters","minutes","kcal","workouts","type","time",
+  "google","fetchedAt","profile","localDates"];
 
 function isTab(value: unknown): value is Tab {
   return value === "overview" || value === "workouts";
@@ -32,12 +34,17 @@ function validDay(day: Day) {
 }
 
 type Store = Pick<Storage,"getItem" | "setItem" | "removeItem">;
-type Activity = Pick<Account,"source" | "days">;
+type Activity = Omit<Account,"tab">;
 export type Retention = "saved" | "tab" | "fallback" | "memory";
 
 function validActivity({source,days}: Activity, durable: boolean) {
   return (fileSource(source) || (!durable && source === "Google Health")) &&
     Array.isArray(days) && days.length > 0 && days.every(validDay);
+}
+
+function snapshot({ source, days, google }: Activity): Activity {
+  const metadata = (source === "Google Health" || source === "Google Health + Takeout") && googleSnapshot(google, days);
+  return metadata ? { source, days, google: metadata } : { source, days };
 }
 
 // Resolve both stores lazily: even accessing the properties can throw.
@@ -73,7 +80,7 @@ export function createActivitySession(storage: () => Store, device?: () => Store
   }
 
   function beginGoogle(tab: Tab) {
-    clearTab();
+    // The active snapshot doubles as the rollback copy across the redirect.
     try {
       storage().setItem("fit-destination",tab);
     } catch { /* Sign-in still works without a return destination. */ }
@@ -84,14 +91,16 @@ export function createActivitySession(storage: () => Store, device?: () => Store
     try { storage().setItem(tabKey,tab); } catch { /* Keep the in-memory tab. */ }
   }
 
-  function save({source,days,tab}: Account, remember = true, preserveSaved = false): Retention | undefined {
-    if (!validActivity({source,days},false)) return;
+  function save(account: Account, remember = true, mode: "import" | "google" | "refresh" = "import"): Retention | undefined {
+    const {source,tab} = account;
+    if (!validActivity(account,false)) return;
     // An import may have been reading for a while. Don't resurrect a recap
     // another tab has since forgotten, or overwrite its replacement.
     if (!isCurrent()) return;
-    const raw = JSON.stringify({source,days},fields);
-    const persist = remember && fileSource(source) && !!device;
-    clearTab();
+    const raw = JSON.stringify(snapshot(account),fields);
+    const persist = remember && fileSource(source) && !!device && (mode !== "refresh" || !!saved);
+    // Refresh in place: don't clear the only copy before a successful write.
+    if (mode !== "refresh") clearTab();
     removalFailed = false;
     if (persist) {
       try {
@@ -99,20 +108,21 @@ export function createActivitySession(storage: () => Store, device?: () => Store
         saved = raw;
         selectTab(tab);
         return "saved";
-      } catch { /* Quota or blocked storage: keep the new data in this tab. */ }
+      } catch { if (mode === "refresh") return; }
     }
-    // Commit a replacement only after parsing succeeds. A successful Google
-    // connection always starts fresh, never merging with a previous account.
-    // An incomplete account restore may show fresh Health in the tab, but
-    // must not destroy the only device copy of a previous file import.
-    try { if (!preserveSaved) device?.().removeItem(savedActivityKey); }
-    catch { removalFailed = !!saved; }
-    saved = null;
+    let result: Retention = persist ? "fallback" : "tab";
     try {
       storage().setItem(activityKey,raw);
       selectTab(tab);
-      return persist ? "fallback" : "tab";
-    } catch { return "memory"; }
+    } catch {
+      if (mode === "refresh") return;
+      result = "memory";
+    }
+    // A tab-only Google read must not remove another tab's saved import.
+    try { if (mode === "import" || (mode === "refresh" && saved)) device?.().removeItem(savedActivityKey); }
+    catch { removalFailed = !!saved; }
+    saved = null;
+    return result;
   }
 
   function readActivity(getStore: () => Store, key: string): Activity | undefined {
@@ -121,10 +131,10 @@ export function createActivitySession(storage: () => Store, device?: () => Store
       const raw = store.getItem(key);
       if (raw === null) return;
       try {
-        const {source,days} = JSON.parse(raw);
-        if (validActivity({source,days},key === savedActivityKey)) {
+        const activity = JSON.parse(raw);
+        if (validActivity(activity,key === savedActivityKey)) {
           if (key === savedActivityKey) saved = raw;
-          return {source,days};
+          return snapshot(activity);
         }
       } catch { /* Malformed snapshot. */ }
       store.removeItem(key);
@@ -136,18 +146,17 @@ export function createActivitySession(storage: () => Store, device?: () => Store
     removalFailed = false;
     const callback = url.hash === "#connected" || url.hash.startsWith("#error=");
     let view = url.searchParams.get("view");
-    let activity: Activity | undefined;
     if (callback) {
       try {
         view = storage().getItem("fit-destination");
+        storage().removeItem("fit-destination");
+        storage().removeItem("fit-invite");
       } catch { /* No saved destination. */ }
-      clearTab();
-    } else {
-      // Legacy snapshots and opt-outs remain private to their original tab.
-      activity = readActivity(storage,activityKey) ?? (device && readActivity(device,savedActivityKey));
-      if (activity && !view) {
-        try { view = storage().getItem(tabKey); } catch { /* Use the default tab. */ }
-      }
+    }
+    // Restore on callbacks too: only a completed, accepted read can replace it.
+    const activity = readActivity(storage,activityKey) ?? (device && readActivity(device,savedActivityKey));
+    if (activity && !view) {
+      try { view = storage().getItem(tabKey); } catch { /* Use the default tab. */ }
     }
     const tab: Tab = isTab(view) ? view : "overview";
     if (activity) selectTab(tab);

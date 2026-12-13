@@ -34,7 +34,7 @@ test("closed-open 90-day windows cover 2026 exactly, follow pagination and conve
     assert.equal(pageToken, "second");
     return Response.json({ rollupDataPoints: [{ civilStartTime, steps: { countSum: "3000" } }] });
   });
-  assert.deepEqual(await fetchYearToDate("example"), [{ date: "2026-01-02", steps: 3000, meters: 2543 }]);
+  assert.deepEqual((await fetchYearToDate("example")).days, [{ date: "2026-01-02", steps: 3000, meters: 2543 }]);
   assert.equal(cursor, Date.UTC(2027, 0, 1));
 });
 
@@ -73,7 +73,7 @@ test("daily activity and paginated exercise use local dates, actual minutes and 
       { activityLevel: "LIGHT", activeMinutesSum: "20" }, { activityLevel: "VIGOROUS", activeMinutesSum: "10" },
     ] } });
   });
-  assert.deepEqual(await fetchYearToDate("example"), [
+  assert.deepEqual((await fetchYearToDate("example")).days, [
     { date: "2025-01-01", steps: 0, kcal: 213.5, minutes: 30, workouts: [
       { date: "2025-01-01", time: "00:30", type: "Cycling", minutes: 30, meters: 5000, steps: 100 },
     ] },
@@ -147,6 +147,7 @@ test("Google authorization round trip uses only the read scope and returns daily
   post.cookies.set(pending.name, pending.value);
   const ranges: { start: { date: object }; end: { date: object } }[] = [];
   const calls: string[] = [];
+  let profile = "private-id";
   t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
     if (url.includes("oauth2")) return Response.json({ scope, access_token: "mock-access" });
     calls.push(url);
@@ -154,7 +155,7 @@ test("Google authorization round trip uses only the read scope and returns daily
       assert.equal(init.method, "GET");
       assert.equal(init.body, undefined);
       assert.equal(new Headers(init.headers).get("Authorization"), "Bearer mock-access");
-      return Response.json({ healthUserId: "private-id" });
+      return Response.json({ healthUserId: profile });
     }
     if (url.includes("/steps/")) ranges.push(JSON.parse(String(init.body)).range);
     return Response.json({ rollupDataPoints: [] });
@@ -164,9 +165,16 @@ test("Google authorization round trip uses only the read scope and returns daily
   assert.equal(calls[0], identityUrl);
   assert.ok(calls.slice(1).every(url => url.startsWith("https://health.googleapis.com/v4/users/me/dataTypes/")));
   assert.equal(reply.cookies.get("fit-code")?.maxAge, 0);
-  assert.deepEqual(await reply.json(), { days: [] });
+  const result = await reply.json();
+  assert.equal(result.google.fetchedAt,Date.now());
+  assert.match(result.google.profile,/^[\w-]{43}$/);
+  assert.deepEqual(result.days,[]);
+  assert.doesNotMatch(JSON.stringify(result),/private-id|mock-access|mock-secret/);
   assert.deepEqual(ranges[0].start.date, { year: 2028, month: 1, day: 1 });
   assert.deepEqual(ranges.at(-1)?.end.date, { year: 2028, month: 3, day: 1 });
+  assert.equal((await (await POST(post)).json()).google.profile,result.google.profile);
+  profile = "other-private-id";
+  assert.notEqual((await (await POST(post)).json()).google.profile,result.google.profile);
 });
 
 for (const { now, offset, year, endDay } of [

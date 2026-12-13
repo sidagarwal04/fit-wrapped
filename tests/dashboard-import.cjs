@@ -18,12 +18,15 @@ const Home = require("../app/Home").default;
 const { savedActivityKey } = require("../lib/activity-session");
 const { copy } = require("../lib/copy");
 const t = copy("en");
+const google = { profile:"A".repeat(43), fetchedAt:Date.UTC(2026,0,5,12) };
+const actions = [t.refresh,t.importApple,"Add days from Google Fit",t.privacy];
 const $ = selector => document.querySelector(selector);
-const menu = () => [...document.querySelectorAll("[role=menuitem]")].map(b => b.textContent);
+const labelOf = b => b.getAttribute("aria-label");
+const menu = () => [...document.querySelectorAll("[role=menuitem]")].map(labelOf);
 const click = selector => act(async () => $(selector).click());
 async function option(label) {
   await click('[aria-haspopup="menu"]');
-  const button = [...document.querySelectorAll("[role=menuitem]")].find(b => b.textContent === label);
+  const button = [...document.querySelectorAll("[role=menuitem]")].find(b => labelOf(b) === label);
   assert.ok(button, label);
   await act(async () => button.click());
 }
@@ -41,9 +44,9 @@ const xml = '<HealthData><Record type="HKQuantityTypeIdentifierStepCount" value=
 const apple = zip("apple_health_export/export.xml",xml);
 const tab = () => JSON.parse(sessionStorage.getItem("fit-activity-v1"));
 const saved = () => JSON.parse(localStorage.getItem(savedActivityKey));
-const mount = async () => {
+const mount = async (syncEnabled = true) => {
   const root = createRoot($("#root"));
-  await act(async () => root.render(createElement(Home,{configured:true,syncEnabled:true})));
+  await act(async () => root.render(createElement(Home,{configured:true,syncEnabled})));
   return () => act(async () => root.unmount());
 };
 
@@ -61,12 +64,12 @@ test("Apple rejection and cancellation preserve Google activity, personalization
   const days = [{date:"2026-01-01",steps:7}];
   global.fetch = async (url, options) => {
     requests.push([url,options.method,options.body]);
-    return Response.json({days,sync:{ticket:"synthetic",tag:"synthetic",hasHistory:true}});
+    return Response.json({days,google,sync:{ticket:"synthetic",tag:"synthetic",hasHistory:true}});
   };
   const unmount = await mount();
-  const before = {source:"Google Health",days};
+  const before = {source:"Google Health",days,google:{...google,localDates:[]}};
   assert.deepEqual(tab(),before);
-  assert.ok(!menu().includes(t.connect) && !menu().includes(t.reconnect));
+  assert.deepEqual(menu(),actions);
   await act(async () => {
     const input = $("#wrap-name");
     Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,"value").set.call(input,"Sample");
@@ -102,29 +105,31 @@ test("Apple rejection and cancellation preserve Google activity, personalization
   await unmount();
 });
 
-test("a fresh Google read without sync is not a disconnect; reload or sync failure offers reconnect", async () => {
+test("both fresh and restored Google reads put refresh first, including sync failures", async () => {
   for (const syncFailed of [false,true]) {
+    sessionStorage.clear();
     history.replaceState(null,"","/#connected");
     global.fetch = async () => Response.json({days:[{date:"2026-01-01",steps:7}],syncFailed});
     const unmount = await mount();
-    assert.equal(menu().includes(t.connect),false);
-    assert.equal(menu().includes(t.reconnect),syncFailed);
+    assert.deepEqual(menu(),actions);
     await unmount();
     const close = await mount();
     assert.equal(tab().source,"Google Health");
-    assert.ok(menu().includes(t.reconnect));
+    assert.deepEqual(menu(),actions);
     await close();
   }
 });
 
-test("a saved combined snapshot offers local recovery and reconnect, not a logged-in session", async () => {
+test("a saved legacy snapshot offers refresh without inventing an update time", async () => {
   const requests = [];
   global.fetch = async url => { requests.push(url); throw new Error("Unexpected request"); };
   const combined = {source:"Google Health + Takeout",days:[{date:"2026-01-01",steps:12}]};
   localStorage.setItem(savedActivityKey,JSON.stringify(combined));
   const unmount = await mount();
-  assert.deepEqual(menu(),[t.importApple,t.reconnect,"Add days from Google Fit",t.privacy]);
-  await option(t.reconnect);
+  assert.deepEqual(menu(),actions);
+  await click('[aria-haspopup="menu"]');
+  assert.equal($("[role=menuitem] small"),null);
+  await click("[role=menuitem]");
   assert.ok($('dialog a[href="/api/google?start"]'));
   assert.equal($("dialog .fit-import"),null);
   await click("dialog .fw-close");
@@ -135,6 +140,132 @@ test("a saved combined snapshot offers local recovery and reconnect, not a logge
   assert.deepEqual(saved(),combined);
   assert.deepEqual(requests,[]);
   await unmount();
+});
+
+async function startRefresh() {
+  await option(t.refresh);
+  const link = $('dialog a[href="/api/google?start"]');
+  assert.ok(link);
+  link.addEventListener("click", e => e.preventDefault(), {once:true});
+  await act(async () => link.click());
+}
+
+test("refresh keeps local ZIP supplements and opt-out, reads only on sign-in", async ctx => {
+  ctx.mock.timers.enable({apis:["Date"],now:google.fetchedAt});
+  const twoDays = 2*24*3600*1000;
+  const added = zip("Takeout/Fit/Daily activity metrics.csv",csv+"\n2026-01-02,40");
+  for (const remember of [true,false]) {
+    sessionStorage.clear();
+    localStorage.removeItem(savedActivityKey);
+    const snapshot = remember ? saved : tab;
+    const requests = [];
+    const first = {...google,fetchedAt:Date.now()};
+    const steps = [{date:"2026-01-03",steps:7}];
+    let result = {days:steps,google:first};
+    global.fetch = async (url,options) => {
+      requests.push([url,options.method,options.body]);
+      return Response.json(result);
+    };
+    history.replaceState(null,"","/#connected");
+    let unmount = await mount(false);
+    const trigger = '[aria-haspopup="menu"]';
+    await click(trigger);
+    assert.equal($("[role=menuitem] small").textContent,"Last updated now");
+    assert.equal(document.activeElement,$("[role=menuitem]"));
+    assert.equal(document.activeElement.getAttribute("aria-describedby"),$("[role=menuitem] small").id);
+    await click(trigger);
+    ctx.mock.timers.tick(twoDays);
+    await act(async () => $(trigger).dispatchEvent(new window.KeyboardEvent("keydown",{key:"ArrowDown",bubbles:true})));
+    assert.equal($("[role=menuitem] small").textContent,"Last updated 2 days ago");
+    await click(trigger);
+    await option(actions[2]);
+    if (!remember) await click("dialog input[type=checkbox]");
+    await choose(added);
+    assert.deepEqual(snapshot().google,{...first,localDates:["2026-01-01","2026-01-02"]});
+    await unmount();
+    unmount = await mount(false);
+    assert.deepEqual(menu(),actions);
+    await click(trigger);
+    assert.equal($("[role=menuitem] small").textContent,"Last updated 2 days ago");
+    await click(trigger);
+    assert.equal(requests.length,1);
+    await startRefresh();
+    await unmount();
+    result = {days:[{date:"2026-01-02",steps:0},{date:"2026-01-06",steps:90}],google:{...google,fetchedAt:Date.now()}};
+    history.replaceState(null,"","/#connected");
+    unmount = await mount(false);
+    assert.deepEqual(snapshot().days,[{date:"2026-01-01",steps:30},...result.days]);
+    assert.deepEqual(snapshot().google,{...result.google,localDates:["2026-01-01"]});
+    assert.equal((remember ? tab : saved)(),null);
+    assert.deepEqual(requests,Array(2).fill(["/api/google","POST",undefined]));
+    await click(trigger);
+    assert.equal($("[role=menuitem] small").textContent,"Last updated now");
+    await unmount();
+  }
+});
+
+test("a sync-enabled refresh re-reads account history, preserving unsynced ZIP dates without uploading", async ctx => {
+  ctx.mock.timers.enable({apis:["Date"],now:google.fetchedAt});
+  const local = {date:"2026-01-01",steps:31};
+  const previous = {source:"Google Health + Takeout",days:[local,{date:"2026-01-02",steps:18}],
+    google:{...google,localDates:[local.date]}};
+  sessionStorage.setItem("fit-activity-v1",JSON.stringify(previous));
+  const requests = [];
+  const fresh = [{date:"2026-01-03",steps:44},{date:"2026-01-04",steps:12}];
+  global.fetch = async (url,options) => {
+    requests.push([url,options.method,options.body]);
+    return Response.json({google,days:fresh,recovered:true,sync:{ticket:"synthetic",tag:"test",hasHistory:true}});
+  };
+  history.replaceState(null,"","/#connected");
+  const unmount = await mount();
+  assert.equal(saved(),null);
+  assert.deepEqual(tab(),{...previous,days:[local,...fresh]});
+  assert.deepEqual(requests,[["/api/google","POST",undefined]]);
+  await unmount();
+});
+
+test("cancel, OAuth failure, failed sync and empty reads preserve the recap and timestamp", async () => {
+  const before = {source:"Google Health",days:[{date:"2026-01-01",steps:7}],google:{...google,localDates:[]}};
+  sessionStorage.setItem("fit-activity-v1",JSON.stringify(before));
+  for (const result of [null,{error:"permission"},{days:[]},{days:before.days,syncFailed:true},
+    {days:before.days,recovered:true,emptyHealth:true},"offline"]) {
+    const close = await mount(false);
+    await startRefresh();
+    assert.deepEqual(tab(),before);
+    await close();
+    global.fetch = async () => {
+      if (result === "offline") throw new Error("offline");
+      return Response.json(result);
+    };
+    history.replaceState(null,"",result ? "/#connected" : "/#error=permission");
+    const unmount = await mount(false);
+    assert.equal($("dialog [role=alert]").textContent,t.refreshFailed);
+    assert.deepEqual(tab(),before);
+    assert.deepEqual(menu(),actions);
+    await unmount();
+  }
+});
+
+test("legacy and switched profiles require affirmative replacement and never carry over old days", async () => {
+  for (const legacy of [true,false]) {
+    sessionStorage.clear();
+    const before = {source:"Google Health + Takeout",days:[{date:"2026-01-01",steps:7}]};
+    if (!legacy) before.google = {...google,localDates:["2026-01-01"]};
+    localStorage.setItem(savedActivityKey,JSON.stringify(before));
+    const fresh = {google:{...google,profile:"B".repeat(43)},days:[{date:"2026-01-03",steps:13}]};
+    global.fetch = async () => Response.json(fresh);
+    for (const accept of [false,true]) {
+      history.replaceState(null,"","/#connected");
+      const unmount = await mount(false);
+      assert.equal($("#replace-google").textContent,t.replaceGoogle);
+      assert.deepEqual(saved(),before);
+      await click(accept ? "dialog .primary" : "dialog .secondary");
+      assert.deepEqual(saved(),accept ? null : before);
+      if (accept) assert.deepEqual(tab().days,fresh.days);
+      else assert.equal(tab(),null);
+      await unmount();
+    }
+  }
 });
 
 test("standalone Fit imports remain reachable from the homepage and unlinked setup", async () => {

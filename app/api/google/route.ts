@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, createHmac, randomBytes } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { fetchYearToDate, HealthError, scope } from "../../../lib/health";
 import { syncConfig } from "../../../lib/sync-service";
@@ -82,20 +82,28 @@ export async function POST(request: NextRequest) {
     }
     const zone = Number(request.headers.get("x-timezone-offset") || 0);
     const offset = Number.isInteger(zone) && Math.abs(zone) <= 840 ? zone : 0;
-    const days = manage ? [] : await fetchYearToDate(token.access_token, offset);
+    const health = manage ? undefined : await fetchYearToDate(token.access_token, offset);
+    const days = health?.days ?? [];
+    // Local comparison only. Never send the Health ID to the browser or sync
+    // service, or accept a browser-supplied marker as authorization.
+    const google = health && {
+      fetchedAt: Date.now(),
+      profile: createHmac("sha256", process.env.GOOGLE_CLIENT_SECRET!)
+        .update(`fit-refresh:v1:${origin}:${health.healthUserId}`).digest("base64url"),
+    };
     const config = syncConfig();
-    if (!config || !nonce) return manage ? reply({ error: "expired" }, 403) : reply({ days });
+    if (!config || !nonce) return manage ? reply({ error: "expired" }, 403) : reply({ days, google });
     try {
       const session = await openSync(config, token.id_token, nonce, offset, days, manage);
       const today = new Date(Date.now() - offset * 60000).toISOString().slice(0, 10);
       const merged = mergeFitDays(days, session.supplements, today);
-      const res = reply({ days: merged ?? days, recovered: !!merged, sync: session.sync, manage });
+      const res = reply({ days: merged ?? days, google, emptyHealth: !days.length, recovered: !!merged, sync: session.sync, manage });
       session.attach(res);
       return res;
     } catch {
       // A missing identity grant, expired session or storage outage must not
       // stop a successful read-only Health import or imply there is no history.
-      return reply({ days, manage, syncFailed: true });
+      return reply({ days, google, manage, syncFailed: true });
     }
   } catch (e) {
     if (e instanceof HealthError && e.message === "unlinked") {

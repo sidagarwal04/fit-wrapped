@@ -11,6 +11,7 @@ const origin = "http://127.0.0.1:39142";
 const path = "Takeout/Fit/Daily activity metrics/Daily activity metrics.csv";
 const date = "2026-09-22";
 const health = { date, steps: 0, workouts: [{ date, type: "Walking", minutes: 4 }] };
+const google = { profile: "A".repeat(43), fetchedAt: Date.parse("2026-12-11T12:00:00Z") };
 const zip = files => Buffer.from(zipSync(Object.fromEntries(
   Object.entries(files).map(([name, text]) => [name, strToU8(text)]))));
 const valid = zip({
@@ -62,7 +63,7 @@ async function run(browser, scenario, diskFile) {
     const url = new URL(request.url());
     if (url.origin === origin) {
       if (url.pathname === "/api/google" && request.method() === "POST")
-        return route.fulfill({ json: { days: [health], sync } });
+        return route.fulfill({ json: { days: [health], google, sync } });
       if (url.pathname === "/api/google" && request.method() === "PATCH" && scenario === "offline") {
         uploads.push(request.postDataJSON());
         return route.fulfill({ status: 503 });
@@ -117,7 +118,7 @@ async function run(browser, scenario, diskFile) {
   ]);
   if (files[scenario] || scenario === "access" || scenario === "merge") {
     assert.equal(saved, null);
-    assert.deepEqual(tab, { source: "Google Health", days: [health] });
+    assert.deepEqual(tab, { source: "Google Health", days: [health], google:{...google, localDates:[]} });
     if (scenario === "access") {
       await choose();
       await dialog.getByText(recovered).waitFor();
@@ -135,6 +136,7 @@ async function run(browser, scenario, diskFile) {
     }
     const result = saved ?? tab;
     assert.equal(result.source, "Google Health + Takeout");
+    assert.deepEqual(result.google, {...google,localDates:["2026-01-01"]});
     assert.equal(result.days.length, 2);
     assert.deepEqual(result.days[1], health);
     assert.deepEqual(result.days[0].workouts.map(w => w.type), ["Custom Workout", "Strength", "Rowing Machine"]);

@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { Activity, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Dumbbell, Flame, Footprints, LayoutDashboard, Medal, Play, Route, Sparkles, Timer } from "lucide-react";
 import { summarize, type Day, type Source } from "../lib/recap";
+import type { GoogleSnapshot } from "../lib/google-refresh";
 import { achievements } from "../lib/achievements";
 import { buckets, highlights, periods, type Unit } from "../lib/periods";
 import { copy } from "../lib/copy";
@@ -17,7 +18,7 @@ const StoryCover = dynamic(() => import("./StoryCover"));
 const Workouts = dynamic(() => import("./Workouts"));
 const tabs = { overview:LayoutDashboard, workouts:Dumbbell };
 export type Tab = keyof typeof tabs;
-export type Account = { days:Day[]; source:Source; tab:Tab };
+export type Account = { days:Day[]; source:Source; tab:Tab; google?:GoogleSnapshot };
 const icons = [Footprints,Timer,Route,Dumbbell,Flame,Activity,Medal,Sparkles];
 
 export default function Dashboard({ account, locale, selectTab }: {

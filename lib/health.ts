@@ -116,7 +116,7 @@ async function optional<T>(stream: Promise<T[]>): Promise<T[]> {
   }
 }
 
-export async function fetchYearToDate(token: string, timezoneOffset = 0): Promise<Day[]> {
+export async function fetchYearToDate(token: string, timezoneOffset = 0) {
   // Google uses civil dates. Shift once to the browser's local clock, then use UTC date math.
   const offset = Number.isInteger(timezoneOffset) && Math.abs(timezoneOffset) <= 840 ? timezoneOffset : 0;
   const localNow = Date.now() - offset * 60_000;
@@ -124,9 +124,9 @@ export async function fetchYearToDate(token: string, timezoneOffset = 0): Promis
   const until = (Math.floor(localNow / DAY) + 1) * DAY;
 
   // OAuth can succeed without a Health profile. Verify linkage before starting
-  // any parallel activity requests; never return or store the account ID.
+  // any parallel activity requests. The ID stays on the server.
   const identity = await request(token, "identity");
-  if (!identity.healthUserId) throw new HealthError("api");
+  if (typeof identity.healthUserId !== "string" || !identity.healthUserId) throw new HealthError("api");
 
   // Three concurrent lanes for the shorter 14-day active-minutes windows.
   const minutes = [0, 126, 252].map(offset =>
@@ -161,5 +161,5 @@ export async function fetchYearToDate(token: string, timezoneOffset = 0): Promis
     }
   }
   for (const workout of workouts) addWorkout(days, workout);
-  return sortedDays(days);
+  return { days: sortedDays(days), healthUserId: identity.healthUserId };
 }

@@ -145,9 +145,12 @@ test("fresh-only local login and PATCH: validate consent, account switch, overla
   const result = await restored.json();
   assert.deepEqual(result.days, [missing]);
   assert.equal(result.recovered, true);
+  assert.equal(result.emptyHealth, true);
   assert.doesNotMatch(JSON.stringify(result), /"alice"|"fake"|"synthetic"|id_token/);
   online = false;
-  assert.deepEqual(await (await POST(request)).json(), { days: [], manage: false, syncFailed: true });
+  const failed = await (await POST(request)).json();
+  assert.equal(failed.google.profile,result.google.profile);
+  assert.deepEqual(failed, { days: [], manage: false, syncFailed: true, google:failed.google });
 });
 
 test("normalized upload uses only newly imported whole days and strips untrusted labels and fields", async () => {

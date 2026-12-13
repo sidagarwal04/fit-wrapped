@@ -3,7 +3,7 @@ import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import AppleImport from "../app/AppleImport";
-import DashboardOptions from "../app/DashboardOptions";
+import DashboardOptions, { lastUpdated } from "../app/DashboardOptions";
 import GoogleConnection from "../app/GoogleConnection";
 import manifest from "../app/manifest";
 import { copy, languages } from "../lib/copy";
@@ -22,22 +22,21 @@ test("one collapsed, localized options menu offers only relevant dashboard actio
   assert.equal(copy("en").importApple,"Import Apple Health");
   for (const locale of Object.keys(languages)) {
     const t = copy(locale);
-    if (locale !== "en") for (const key of ["moreOptions","importApple","chooseApple","invalidApple","replaceApple","endSync","reconnect"] as const) {
+    if (locale !== "en") for (const key of ["moreOptions","importApple","chooseApple","invalidApple","replaceApple","endSync",
+      "refresh","updated","replaceGoogle","replace","refreshHelp","refreshFailed"] as const) {
       assert.notEqual(t[key],copy("en")[key],`${locale} ${key}`);
     }
     const recovery = recoveryCopy(locale).title;
-    for (const [source, configured, reconnect, canRecover, extra] of [
-      ["Takeout", true, false, false, [t.connect]],
-      ["Apple Health", true, false, false, [t.connect]],
-      ["Takeout", false, false, false, []],
-      ["Google Health", true, false, true, [recovery]],
-      ["Google Health + Takeout", true, false, true, [recovery]],
-      ["Google Health", true, true, true, [t.reconnect, recovery]],
-      ["Google Health + Takeout", true, true, true, [t.reconnect, recovery]],
-      ["Google Health + Takeout", false, true, true, [recovery]],
+    for (const [source, configured, items] of [
+      ["Takeout", true, [t.importApple,t.connect]],
+      ["Apple Health", true, [t.importApple,t.connect]],
+      ["Takeout", false, [t.importApple]],
+      ["Google Health", true, [t.refresh,t.importApple,recovery]],
+      ["Google Health + Takeout", true, [t.refresh,t.importApple,recovery]],
+      ["Google Health + Takeout", false, [t.importApple,recovery]],
     ] as const) {
       const html = renderToStaticMarkup(createElement(DashboardOptions, {
-        locale, source, configured, reconnect, canRecover, onSelect() {},
+        locale, source, configured, onSelect() {},
       }));
       const [trigger, menu] = html.split('<div role="menu"');
       assert.ok(trigger.includes(`aria-label="${t.moreOptions}"`),locale);
@@ -45,9 +44,21 @@ test("one collapsed, localized options menu offers only relevant dashboard actio
       assert.equal(trigger.replace(/<[^>]*>/g,""),"");
       assert.match(menu,/ hidden=""/);
       const actions = [...menu.matchAll(/<button role="menuitem"[^>]*aria-haspopup="dialog"[^>]*>(.*?)<\/button>/gs)];
-      assert.deepEqual(actions.map(a => a[1].replace(/<[^>]*>/g,"")), [t.importApple,...extra,t.privacy],locale);
+      assert.deepEqual(actions.map(a => a[1].replace(/<[^>]*>/g,"")), [...items,t.privacy],locale);
     }
   }
+});
+
+test("last updated uses elapsed time and localized units, including clock skew", () => {
+  const start = Date.UTC(2026,11,10);
+  for (const locale of Object.keys(languages)) {
+    const relative = new Intl.RelativeTimeFormat(locale,{numeric:"auto"});
+    for (const [delta,n,unit] of [[-100,0,"second"],[5000,0,"second"],[125000,-2,"minute"],
+      [7200000,-2,"hour"],[172800000,-2,"day"]] as const) {
+      assert.ok(lastUpdated(locale,start,start+delta).includes(relative.format(n,unit)),locale);
+    }
+  }
+  assert.equal(lastUpdated("en",start,start+172800000),"Last updated 2 days ago");
 });
 
 test("dashboard dialogs never offer the standalone Fit import as a way to update activity", () => {

@@ -57,6 +57,7 @@ export default function Privacy({ locale, onClear, retention, onRemember, source
     <details>
       <summary>Google Health</summary>
       <p>{t.google}</p>
+      <p>{copy(locale).refreshHelp}</p>
       <p>{t.signIn}</p>
       <p><a href="https://myaccount.google.com/connections" target="_blank" rel="noopener noreferrer">{t.revoke} ↗</a></p>
       <p>{t.policy} <a href="https://developers.google.com/terms/api-services-user-data-policy" lang="en"

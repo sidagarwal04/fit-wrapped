@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createActivitySession, savedActivityKey } from "../lib/activity-session";
 import { coverageGap, mergeFitDays } from "../lib/fit-recovery";
+import { refreshedActivity } from "../lib/google-refresh";
 import type { Account } from "../app/Dashboard";
 
 const url = (suffix = "") => new URL(`https://example.test/${suffix}`);
@@ -105,31 +106,32 @@ test("an incomplete account restore leaves the previous device copy isolated and
   const login = session();
   login.restore(url("#connected"));
   const fresh = { ...account, days: [{ date, steps: 81 }] };
-  assert.equal(login.save(fresh, false, true), "tab");
+  assert.equal(login.save(fresh, false, "google"), "tab");
   assert.deepEqual(session().restore(url()).activity?.days, fresh.days);
   assert.ok(saved);
   assert.equal(device.data.get(savedActivityKey), saved);
 });
 
-test("a new Google connection drops the old activity and consumes its return destination once", () => {
+test("a Google redirect preserves the previous tab and consumes its return destination once", () => {
   const {reload,data} = tabStorage();
   reload().save(account);
+  const previous = reload().restore(url()).activity;
   reload().beginGoogle("workouts");
-  assert.equal(reload().restore(url()).activity,undefined);
+  assert.deepEqual(reload().restore(url()).activity,previous);
   assert.deepEqual(reload().restore(url("#connected")), {
-    callback:true, tab:"workouts", activity:undefined, remembered:false,
+    callback:true, tab:"workouts", activity:previous, remembered:false,
   });
-  assert.equal(data.size,0);
+  assert.equal(data.has("fit-destination"),false);
   data.set("fit-destination","matchups");
   data.set("fit-invite","sample");
   assert.equal(reload().restore(url("#connected")).tab,"overview");
-  assert.equal(data.size,0);
+  assert.equal(data.has("fit-invite"),false);
   for (const hash of ["#connected","#error=permission"]) {
     reload().save(account);
     const entry = reload().restore(url(hash));
     assert.ok(entry.callback);
-    assert.equal(entry.activity,undefined);
-    assert.equal(reload().restore(url()).activity,undefined);
+    assert.deepEqual(entry.activity,previous);
+    assert.deepEqual(reload().restore(url()).activity,previous);
   }
 });
 
@@ -248,17 +250,61 @@ test("Google-only stays tab-scoped; recovery persists the combined snapshot with
   assert.ok(coverageGap(entry.activity!.source,days,march.date));
   assert.equal(mergeFitDays(days,file.days,march.date),undefined);
   session.beginGoogle("overview");
-  assert.equal(session.restore(url("#error=permission")).activity,undefined);
+  assert.deepEqual(session.restore(url("#error=permission")).activity,entry.activity);
   assert.deepEqual(open().restore(url()).activity,entry.activity);
   session.beginGoogle("overview");
-  assert.equal(session.restore(url("#connected")).activity,undefined);
+  assert.deepEqual(session.restore(url("#connected")).activity,entry.activity);
   const next = [{date,steps:123}];
-  assert.equal(session.save({...account,days:next}),"tab");
+  assert.equal(session.save({...account,days:next},false,"refresh"),"tab");
   assert.deepEqual(session.restore(url()).activity,{source:account.source,days:next});
   assert.equal(open().restore(url()).activity,undefined);
   assert.equal(session.save(merged,false),"tab");
   assert.deepEqual(session.restore(url()).activity,entry.activity);
   assert.equal(open().restore(url()).activity,undefined);
+});
+
+test("refresh retains only verified local Takeout dates, never stale Google or account records", () => {
+  const profile = "A".repeat(43);
+  const google = {profile, fetchedAt: Date.UTC(2026,0,10), localDates:[date,"2026-01-02"]};
+  const combined: Account = {...account,source:"Google Health + Takeout",google,
+    days:[...account.days,{date:"2026-01-03",steps:12},{date:"2026-01-04",steps:13}]};
+  const next = {profile, fetchedAt:Date.UTC(2026,0,12),localDates:[]};
+  const fresh = [{date:"2026-01-02",steps:0},{date:"2026-01-11",steps:24}];
+  const {open} = browser();
+  open().save(combined);
+  const previous = open().restore(url("#connected")).activity!;
+  const refreshed = refreshedActivity(previous,fresh,next,false,"2026-01-12");
+  assert.equal(refreshed.replace,false);
+  assert.deepEqual(refreshed.activity,{source:combined.source,days:[account.days[0],...fresh],
+    google:{...next,localDates:[date]}});
+  for (const profile of [undefined,"B".repeat(43)]) {
+    const result = refreshedActivity(previous,fresh,{...next,profile},false,"2026-01-12");
+    assert.equal(result.replace,true);
+    assert.deepEqual(result.activity.days,fresh);
+  }
+  assert.ok(refreshedActivity({...previous,google:undefined},fresh,next,false,"2026-01-12").replace);
+  assert.ok(refreshedActivity(previous,fresh,next,false,"2027-01-12").replace);
+});
+
+test("failed refresh writes preserve the only copy; tab-only refreshes stay private", () => {
+  for (const remember of [false,true]) {
+    const {open,device} = browser();
+    const tab = tabStorage();
+    const session = open(tab);
+    const combined: Account = {...account,source:"Google Health + Takeout"};
+    session.save(combined,remember);
+    const prior = session.restore(url());
+    const next = {...combined,days:[{date,steps:123}]};
+    const store = remember ? device.store : tab.store;
+    const set = store.setItem;
+    store.setItem = () => { throw new Error("full"); };
+    assert.equal(session.save(next,true,"refresh"),undefined);
+    assert.deepEqual(open(tab).restore(url()),prior);
+    store.setItem = set;
+    assert.equal(session.save(next,true,"refresh"),remember ? "saved" : "tab");
+    assert.equal(device.data.has(savedActivityKey),remember);
+    assert.deepEqual(open(tab).restore(url()).activity?.days,next.days);
+  }
 });
 
 test("rejected replacements leave valid imports alone, corrupt and non-file durable snapshots are discarded", () => {

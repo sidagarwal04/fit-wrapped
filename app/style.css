@@ -56,6 +56,8 @@ body:has(dialog[open]) {overflow:hidden}
   width:100%;min-height:44px;padding:10px 12px;gap:9px;border-radius:11px;font-size:15px;font-weight:500;
   text-align:left;overflow-wrap:anywhere;
 }
+.dashboard-options [role=menuitem] span {min-width:0}
+.dashboard-options [role=menuitem] small {display:block;color:var(--muted);font-size:13px;line-height:1.35;font-weight:400;margin-top:2px}
 .dashboard-options button:focus-visible {outline:2px solid var(--blue);outline-offset:2px}
 .dashboard-options [role=menuitem]:is(:hover,:focus-visible),.dashboard-options [aria-expanded=true] {background:#edf2fa}
 .hero {display:grid;grid-template-columns:47% 53%;align-items:center;padding:56px 0 68px}
