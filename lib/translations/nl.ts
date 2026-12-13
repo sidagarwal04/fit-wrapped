@@ -41,7 +41,7 @@ export const nl: Copy = {
   linkReturn: "Kom hier terug en ga verder met hetzelfde Google-account.",
   retry: "Opnieuw proberen", importFit: "Instellen overslaan en een Google Fit-bestand importeren",
   setup: "Inloggen met Google is nog niet ingesteld. Importeer een lokaal bestand of probeer de demo.",
-  fitFile: "Selecteer alleen Fit in Google Takeout. Kies het ZIP-bestand of Daily activity metrics.csv.",
+  fitFile: "Kies hier daarna het ZIP-bestand of Daily activity metrics.csv.",
   appleFile: "Open je profiel in Gezondheid en kies ‘Exporteer alle gezondheidsgegevens’. Kies het ZIP-bestand of export.xml.",
   local: "Bestanden worden alleen in deze browser gelezen en nooit geüpload.",
   range: "Periode",

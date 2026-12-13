@@ -41,7 +41,7 @@ export const pt: Copy = {
   linkReturn: "Volte aqui e continue com a mesma Conta do Google.",
   retry: "Tentar de novo", importFit: "Pular a configuração e importar um arquivo do Google Fit",
   setup: "O login com o Google ainda não foi configurado. Importe um arquivo local ou teste a demo.",
-  fitFile: "No Google Takeout, selecione apenas Fit. Escolha o arquivo ZIP ou Daily activity metrics.csv.",
+  fitFile: "Volte aqui e escolha o arquivo ZIP ou Daily activity metrics.csv.",
   appleFile: "No app Saúde, abra seu perfil e toque em “Exportar Todos os Dados de Saúde”. Escolha o arquivo ZIP ou export.xml.",
   local: "Os arquivos são lidos neste navegador e nunca são enviados ao servidor.",
   range: "Período",

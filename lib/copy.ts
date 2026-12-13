@@ -55,7 +55,7 @@ const en = {
   linkReturn:"Return here and continue with the same Google account.",
   retry:"Try again", importFit:"Skip setup and import a Google Fit file",
   setup:"Google sign-in is not configured yet. Try a local import or the demo.",
-  fitFile:"Select only Fit in Google Takeout. Choose the ZIP or Daily activity metrics.csv.",
+  fitFile:"Back here, choose the ZIP or Daily activity metrics.csv.",
   appleFile:"In Health, open your profile, then Export All Health Data. Choose the ZIP or export.xml.",
   local:"Files are read in this browser and never uploaded.",
   range:"Date range",

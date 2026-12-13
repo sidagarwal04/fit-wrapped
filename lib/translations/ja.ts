@@ -41,7 +41,7 @@ export const ja: Copy = {
   linkReturn: "この画面に戻り、同じ Google アカウントで続行してください。",
   retry: "もう一度試す", importFit: "設定をスキップして Google Fit のファイルを読み込む",
   setup: "Google ログインはまだ設定されていません。端末のファイルを読み込むか、デモをお試しください。",
-  fitFile: "Google Takeout で「Fit」だけを選択します。ZIP ファイルまたは Daily activity metrics.csv を選んでください。",
+  fitFile: "ここに戻り、ZIP ファイルまたは Daily activity metrics.csv を選んでください。",
   appleFile: "ヘルスケアでプロフィールを開き、「すべてのヘルスケアデータを書き出す」をタップします。ZIP ファイルまたは export.xml を選んでください。",
   local: "ファイルはこのブラウザ内で読み込まれ、アップロードされることはありません。",
   range: "期間",

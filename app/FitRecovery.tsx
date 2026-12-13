@@ -3,7 +3,7 @@ import { ExternalLink, FileUp, LoaderCircle, ShieldCheck } from "lucide-react";
 import { copy } from "../lib/copy";
 import type { CoverageGap } from "../lib/fit-recovery";
 import type { Day } from "../lib/recap";
-import { recoveryCopy } from "../lib/recovery-copy";
+import { recoveryCopy, takeoutUrl } from "../lib/recovery-copy";
 
 type Props = {
   locale: string;
@@ -45,7 +45,7 @@ export default function FitRecovery({ locale, gap, days, onMerge, onContinue }: 
     <ol className="health-steps">
       <li>
         <p>{guide.create}</p>
-        <a className="action primary" href="https://takeout.google.com/settings/takeout/custom/fit"
+        <a className="action primary" href={takeoutUrl}
           target="_blank" rel="noopener noreferrer">
           {guide.export}<ExternalLink aria-hidden="true"/>
         </a>

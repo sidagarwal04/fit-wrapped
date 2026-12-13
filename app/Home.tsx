@@ -10,7 +10,7 @@ import { copy, languages } from "../lib/copy";
 import { faq } from "../lib/faq";
 import { activitySession } from "../lib/activity-session";
 import { coverageGap } from "../lib/fit-recovery";
-import { recoveryCopy } from "../lib/recovery-copy";
+import { recoveryCopy, takeoutUrl } from "../lib/recovery-copy";
 import { Athlete, Brand, Google } from "./Brand";
 import Dashboard, { type Account, type Tab } from "./Dashboard";
 import FitRecovery from "./FitRecovery";
@@ -285,7 +285,8 @@ export default function Home({ configured }: { configured:boolean }) {
           <button className="action primary" onClick={() => setPanel(undefined)}>{t.close}</button>
         </>}
         {panel === "import" && <>
-          <p><b>Google Fit · </b><a className="inline" href="https://takeout.google.com/" target="_blank" rel="noreferrer">Takeout ↗</a><br/>{t.fitFile}</p>
+          <p><b>Google Fit · </b><a className="inline" href={takeoutUrl} target="_blank" rel="noopener noreferrer">Takeout ↗</a>
+            <br/>{guide.create}<br/>{t.fitFile}</p>
           <p><b>Apple Health</b><br/>{t.appleFile}</p>
           <small><ShieldCheck size={17}/>{t.local}</small>
           <p>{t.sessionInfo}</p>

@@ -41,7 +41,7 @@ export const cs: Copy = {
   linkReturn: "Vrať se sem a pokračuj se stejným účtem Google.",
   retry: "Zkusit znovu", importFit: "Přeskočit nastavení a importovat soubor z Google Fit",
   setup: "Přihlášení přes Google ještě není nastavené. Zkus import ze zařízení nebo ukázku.",
-  fitFile: "V Google Takeout vyber jen Fit. Zvol archiv ZIP nebo soubor Daily activity metrics.csv.",
+  fitFile: "Tady pak vyber archiv ZIP nebo soubor Daily activity metrics.csv.",
   appleFile: "V aplikaci Zdraví otevři svůj profil a zvol Exportovat veškerá zdravotní data. Vyber archiv ZIP nebo soubor export.xml.",
   local: "Soubory se čtou jen v tomto prohlížeči a nikdy se neodesílají na server.",
   range: "Období",

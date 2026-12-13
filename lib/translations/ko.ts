@@ -41,7 +41,7 @@ export const ko: Copy = {
   linkReturn: "이 화면으로 돌아와 같은 Google 계정으로 계속하세요.",
   retry: "다시 시도", importFit: "설정을 건너뛰고 Google Fit 파일 가져오기",
   setup: "아직 Google 로그인이 설정되지 않았어요. 기기에서 파일을 가져오거나 데모를 체험해 보세요.",
-  fitFile: "Google Takeout에서 Fit만 선택하세요. ZIP 파일 또는 Daily activity metrics.csv를 선택하세요.",
+  fitFile: "여기로 돌아와 ZIP 파일 또는 Daily activity metrics.csv를 선택하세요.",
   appleFile: "건강 앱에서 프로필을 열고 ‘모든 건강 데이터 내보내기’를 탭하세요. ZIP 파일 또는 export.xml을 선택하세요.",
   local: "파일은 이 브라우저에서만 읽으며 업로드되지 않아요.",
   range: "기간",

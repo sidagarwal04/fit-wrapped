@@ -100,7 +100,23 @@ test("failure, unsupported files, cancellation and no matches never alter the Go
   assert.deepEqual(partial, original);
 });
 
-test("all guide translations show the real date, count, Fit-only tab, local ZIP input and optional exit", () => {
+test("the guide and FAQ distinguish product selection from data within Fit", () => {
+  const deselectAll: Record<string, string> = {
+    en: "Deselect all", cs: "Zrušit výběr všech", nl: "Alles deselecteren", fr: "Tout désélectionner",
+    de: "Auswahl aufheben", it: "Deseleziona tutto", ja: "選択をすべて解除", ko: "모두 선택 해제",
+    pt: "Desmarcar tudo", ru: "Отменить выбор", es: "Desmarcar todo",
+  };
+  for (const locale of Object.keys(languages)) {
+    const { create } = recoveryCopy(locale);
+    assert.ok(create.includes(deselectAll[locale]), locale);
+    assert.ok(faq(locale).fit[1].includes(create), locale);
+    assert.match(create, /Fit.*→.*ZIP/, locale);
+  }
+  assert.match(recoveryCopy("en").create,
+    /only Fit.*other products.*Deselect all.*select Fit.*Leave all Fit data included.*Next step → Create export/);
+});
+
+test("all guide translations show the real date, count, standard Takeout link, local ZIP input and optional exit", () => {
   const gap = coverageGap(health, partial, today)!;
   for (const locale of Object.keys(languages)) {
     const guide = recoveryCopy(locale);
@@ -108,12 +124,12 @@ test("all guide translations show the real date, count, Fit-only tab, local ZIP 
       days: partial, gap, locale, onMerge() {}, onContinue() {},
     }));
     const date = new Date(gap.first).toLocaleDateString(locale, { month: "long", day: "numeric", timeZone: "UTC" });
-    for (const text of [date, guide.export, guide.importZip, guide.continue("83"), guide.policy, copy(locale).local]) {
+    for (const text of [date, guide.create, guide.export, guide.importZip, guide.continue("83"), guide.policy, copy(locale).local]) {
       assert.ok(html.includes(text), `${locale}: ${text}`);
     }
     assert.ok(faq(locale).gaps[1].includes(guide.title), locale);
     if (locale !== "en") assert.notEqual(guide, recoveryCopy("en"));
-    assert.match(html, /href="https:\/\/takeout\.google\.com\/settings\/takeout\/custom\/fit" target="_blank" rel="noopener noreferrer"/);
+    assert.match(html, /href="https:\/\/takeout\.google\.com\/" target="_blank" rel="noopener noreferrer"/);
     assert.match(html, /<input[^>]*type="file"[^>]*accept="\.zip"/);
     assert.doesNotMatch(html, /\{date\}|\/api\/google|<form/);
     if (locale === "en") assert.match(html, /September 22.*Continue with 83 recorded days/);
