@@ -13,13 +13,14 @@ import Dashboard, { type Account, type Tab } from "./Dashboard";
 const Story = dynamic(() => import("./Story"));
 type Panel = "import" | "google" | "connecting" | "unlinked" | "loading" | "error" | "privacy" | "terms" | "how" | "data";
 const healthConnectHelp = "https://support.google.com/googlehealth/answer/14506680";
+const googleStart = "/api/google?start";
 const errors: Record<string,string> = {
   expired:"Your connection expired. Please start again with Google.",
   config:"Google sign-in hasn’t been configured on this site yet.",
   permission:"Grant read-only activity and fitness access when connecting, or use a local export.",
   quota:"Google Health is busy. Please try again later.",
   api:"We couldn’t read Google Health. Check the account in the Google Health app and try again.",
-  empty:"No supported activity found. Check the selected year and sync settings or use another export.",
+  empty:"No supported activity found. Check your sync settings or use another export.",
   file:"Choose a Google Fit Takeout ZIP, Daily activity metrics.csv, or an Apple Health export ZIP or XML.",
 };
 
@@ -28,7 +29,6 @@ export default function Home({ configured }: { configured:boolean }) {
   const [demoCards,setDemoCards] = useState<ArtCard[]>();
   const [locale,setLocale] = useState("en");
   const [panel,setPanel] = useState<Panel>();
-  const [year,setYear] = useState(YEAR);
   const [error,setError] = useState("");
   const [menu,setMenu] = useState(false);
   const [invite,setInvite] = useState<string>();
@@ -133,7 +133,6 @@ export default function Home({ configured }: { configured:boolean }) {
     setPanel("connecting");
     fetch("/api/google",{method:"POST",headers:{"x-timezone-offset":String(new Date().getTimezoneOffset())}})
       .then(r => r.json()).then(result => {
-        if (result.error === "unlinked") setYear(result.year);
         if (result.error) return fail(result.error);
         open(result.days,"Google Health",tab,invitation);
       }).catch(() => fail("api"));
@@ -153,7 +152,6 @@ export default function Home({ configured }: { configured:boolean }) {
     } catch { fail("file"); }
   }
   const google = <button className="action primary" onClick={() => setPanel("google")}><span className="g"><Google/></span>{t.google}</button>;
-  const googleStart = `/api/google?start&year=${year}`;
   const upload = <button className="action" onClick={() => setPanel("import")}><Upload/>{t.upload}</button>;
   const preview = <button className="action secondary" onClick={demo}><Play fill="currentColor"/>{t.demo}</button>;
   return <div className={account ? "app-mode" : "landing"}>
@@ -238,14 +236,9 @@ export default function Home({ configured }: { configured:boolean }) {
           {configured && <p>{t.healthRequired}</p>}
           <p>{t.googleInfo}</p>
           <a className="inline" href={healthConnectHelp} target="_blank" rel="noreferrer">Google Fit &amp; Health Connect ↗</a>
-          {configured ? <>
-            <label className="year-choice">{t.yearSelect}
-              <select value={year} onChange={e => setYear(Number(e.target.value))}>
-                {Array.from({length:YEAR-1999},(_,i) => <option key={i}>{YEAR-i}</option>)}
-              </select>
-            </label>
+          {configured ?
             <a className="action primary" href={googleStart} onClick={rememberDestination}><span className="g"><Google/></span>{t.google}</a>
-          </> : <p className="notice">{t.setup}</p>}
+            : <p className="notice">{t.setup}</p>}
           <button className="action" onClick={() => setPanel("import")}>{t.importInstead}<ArrowRight/></button>
           {!configured && preview}
         </>}
@@ -262,7 +255,7 @@ export default function Home({ configured }: { configured:boolean }) {
             {configured && <li>
               <p>{t.linkReturn}</p>
               <a className="action secondary" href={googleStart} onClick={rememberDestination}>
-                <span className="g"><Google/></span>{t.retry} · {year}
+                <span className="g"><Google/></span>{t.retry}
               </a>
             </li>}
           </ol>

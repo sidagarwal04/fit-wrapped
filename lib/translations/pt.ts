@@ -23,7 +23,7 @@ export const pt: Copy = {
   question3: "O que posso compartilhar?", answer3: "Salve qualquer página da história como imagem, personalize um cartão de treino ou grave sua retrospectiva em vídeo em um navegador compatível.",
   step1: "Conecte o Google Health ou importe seu arquivo de atividades.", step2: "Escolha uma semana, um mês, um ano ou todo o histórico importado.",
   step3: "Veja sua retrospectiva, personalize um cartão ou desafie amigos.", joined: "Você recebeu um convite para um desafio. Conecte sua conta ou importe suas atividades para participar.",
-  googleInfo: "Permita acesso somente para leitura aos seus dados de atividade e condicionamento físico. Nosso servidor solicita passos, distância, tempo ativo, gasto de energia e treinos de um ano. Não mantemos um banco de dados de saúde.",
+  googleInfo: "Permita acesso somente para leitura aos seus dados de atividade e condicionamento físico. Nosso servidor solicita passos, distância, tempo ativo, gasto de energia e treinos de 1º de janeiro deste ano até hoje. Não mantemos um banco de dados de saúde.",
   healthRequired: "Para importar os dados automaticamente, você precisa de um perfil no Google Health. Você também pode importar um arquivo do Google Fit sem criar um perfil.",
   checkingHealth: "Conectando ao Google Health…",
   unlinkedTitle: "Vincule sua Conta do Google",
@@ -36,6 +36,6 @@ export const pt: Copy = {
   fitFile: "No Google Takeout, selecione apenas Fit. Escolha o arquivo ZIP ou Daily activity metrics.csv.",
   appleFile: "No app Saúde, abra seu perfil e toque em “Exportar Todos os Dados de Saúde”. Escolha o arquivo ZIP ou export.xml.",
   local: "Os arquivos são lidos neste navegador e nunca são enviados ao servidor.",
-  yearSelect: "Escolha um ano", importInstead: "Usar dados exportados", range: "Período",
+  importInstead: "Usar dados exportados", range: "Período",
   bestMonth: "Melhor mês", day10: "Dias com 10 mil passos", leaderboard: "Desafiar amigos",
 };

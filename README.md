@@ -24,7 +24,7 @@ Open [localhost:3000](http://localhost:3000) and choose a starting point:
 
 - **Try demo** plays a labeled, view-only story using synthetic activity. Close it to return to the homepage, or connect Google Health or import a file to create your own wrap. The demo never populates the dashboard or offers customization or downloads.
 - **Import data** reads Google Fit Takeout or Apple Health exports in your browser. No credentials or Google Health profile are required.
-- **Continue with Google** requests one year of data through Google Health. This optional integration requires the setup below.
+- **Continue with Google** requests Google Health activity from January 1 of the current year through today, using your browser’s time zone. This optional integration requires the setup below.
 
 ## Data privacy
 
@@ -38,8 +38,8 @@ Never commit `.env.local`, downloaded OAuth credentials, personal exports or `.f
 2. Configure the OAuth consent screen in Google Auth Platform. For testing, add your Google account under **Audience → Test users**. Under **Data Access**, add only `https://www.googleapis.com/auth/googlehealth.activity_and_fitness.readonly`.
 3. Create an OAuth **Web application** client. Add this exact authorized redirect URI: `http://localhost:3000/api/google`.
 4. Copy `.env.example` to `.env.local`. Fill in `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` from the web client. Keep `APP_ORIGIN=http://localhost:3000` without a trailing slash. Restart the server and use the same origin in your browser. Never commit credentials or put the secret in a `NEXT_PUBLIC_` variable.
-5. Choose **Continue with Google**, select a year, and consent. The server [checks the account](https://developers.google.com/health/reference/rest/v4/users/getIdentity) before requesting activity. If the account is unlinked, choose [Connect Google Health](https://fitbit.google.com/auth/signup) to create a profile or migrate Fitbit with the same Google account. Return and choose **Try again** to reconnect for the selected year.
-6. For Google Fit on Android, [connect Google Health to Health Connect](https://support.google.com/googlehealth/answer/14506680) and allow historical activity before importing. Check your recorded days and totals; linking alone doesn’t guarantee access to all Google Fit history. To skip Google Health or load multiple years, use **Import data** with a Fit Takeout export.
+5. Choose **Continue with Google** and consent. The server [checks the account](https://developers.google.com/health/reference/rest/v4/users/getIdentity) before requesting activity. If the account is unlinked, choose [Connect Google Health](https://fitbit.google.com/auth/signup) to create a profile or migrate Fitbit with the same Google account. Return and choose **Try again** to reconnect.
+6. For Google Fit on Android, [connect Google Health to Health Connect](https://support.google.com/googlehealth/answer/14506680) and allow historical activity before importing. Check your recorded days and totals; linking alone doesn’t guarantee access to all Google Fit history. To skip Google Health or load earlier years, use **Import data** with a Fit Takeout export.
 
 The server uses OAuth authorization code flow with PKCE, a state check and temporary HttpOnly cookies. No refresh token is requested. [Daily rollups](https://developers.google.com/health/aggregate-data) use calendar days, reconciled sources and half-open windows of at most 90 days (14 for active minutes). Distances come from `millimetersSum`, not a step-length estimate. Missing step days are excluded from averages and break 10,000-step streaks. Optional streams may be unavailable. No background device access; reconnect or reimport to update activity.
 

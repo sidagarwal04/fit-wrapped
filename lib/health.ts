@@ -1,4 +1,4 @@
-import { DAY, YEAR, iso, type Day, type Workout } from "./recap";
+import { DAY, iso, type Day, type Workout } from "./recap";
 import { activity, addWorkout, dayFor, metric, sortedDays } from "./import-data";
 
 export const scope = "https://www.googleapis.com/auth/googlehealth.activity_and_fitness.readonly";
@@ -116,10 +116,13 @@ async function optional<T>(stream: Promise<T[]>): Promise<T[]> {
   }
 }
 
-export async function fetchYear(token: string, until = Infinity, year = YEAR): Promise<Day[]> {
-  const start = Date.UTC(year, 0, 1);
-  until = Math.min(until, Date.UTC(year + 1, 0, 1));
-  if (until <= start) return [];
+export async function fetchYearToDate(token: string, timezoneOffset = 0): Promise<Day[]> {
+  // Google uses civil dates. Shift once to the browser's local clock, then use UTC date math.
+  const offset = Number.isInteger(timezoneOffset) && Math.abs(timezoneOffset) <= 840 ? timezoneOffset : 0;
+  const localNow = Date.now() - offset * 60_000;
+  const start = Date.UTC(new Date(localNow).getUTCFullYear(), 0, 1);
+  const until = (Math.floor(localNow / DAY) + 1) * DAY;
+
   // OAuth can succeed without a Health profile. Verify linkage before starting
   // any parallel activity requests; never return or store the account ID.
   const identity = await request(token, "identity");

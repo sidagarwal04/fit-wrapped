@@ -23,7 +23,7 @@ export const fr: Copy = {
   question3: "Que puis-je partager ?", answer3: "Enregistre n’importe quelle page de ta story en image, personnalise une carte d’entraînement ou filme ton récap dans un navigateur compatible.",
   step1: "Connecte Google Health ou importe ton fichier d’activité.", step2: "Choisis une semaine, un mois, une année ou tout ton historique importé.",
   step3: "Regarde ton récap, personnalise une carte ou défie tes amis.", joined: "Tu as reçu une invitation à un défi. Connecte ton compte ou importe tes activités pour participer.",
-  googleInfo: "Autorise l’accès en lecture seule à tes données d’activité et de forme physique. Notre serveur demande tes pas, distances, temps actif, dépenses d’énergie et entraînements sur un an. Nous ne conservons pas de base de données de santé.",
+  googleInfo: "Autorise l’accès en lecture seule à tes données d’activité et de forme physique. Notre serveur demande tes pas, distances, temps actif, dépenses d’énergie et entraînements du 1er janvier de cette année à aujourd’hui. Nous ne conservons pas de base de données de santé.",
   healthRequired: "Il te faut un profil Google Health pour l’import automatique. Tu peux aussi importer un fichier Google Fit sans créer de profil.",
   checkingHealth: "Connexion à Google Health…",
   unlinkedTitle: "Associe ton compte Google",
@@ -36,6 +36,6 @@ export const fr: Copy = {
   fitFile: "Dans Google Takeout, sélectionne uniquement Fit. Choisis le fichier ZIP ou Daily activity metrics.csv.",
   appleFile: "Dans Santé, ouvre ton profil, puis touche « Exporter toutes les données de santé ». Choisis le fichier ZIP ou export.xml.",
   local: "Les fichiers sont lus dans ce navigateur et ne sont jamais envoyés au serveur.",
-  yearSelect: "Choisis une année", importInstead: "Utiliser plutôt un export", range: "Période",
+  importInstead: "Utiliser plutôt un export", range: "Période",
   bestMonth: "Meilleur mois", day10: "Jours à 10 000 pas", leaderboard: "Défier des amis",
 };

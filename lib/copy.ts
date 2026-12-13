@@ -37,7 +37,7 @@ const en = {
   question3:"What can I share?", answer3:"Save any story page as an image, customize a workout card, or record your wrap as a video in a supported browser.",
   step1:"Connect Google Health or import your activity file.", step2:"Choose a week, month, year, or your full imported history.",
   step3:"Play your wrap, personalize a card, or challenge friends.", joined:"You’ve been invited to a matchup. Connect or import your activity to join.",
-  googleInfo:"Allow read-only access to your activity and fitness data. Our server requests steps, distance, active time, energy, and workouts for one year without keeping a health database.",
+  googleInfo:"Allow read-only access to your activity and fitness data. Our server requests your steps, distance, active time, energy, and workouts from January 1 of this year through today. We don’t store your activity history.",
   healthRequired:"Automatic import requires a Google Health profile. You can skip this by importing a Google Fit file.",
   checkingHealth:"Connecting to Google Health…",
   unlinkedTitle:"Link your Google account",
@@ -50,7 +50,7 @@ const en = {
   fitFile:"Select only Fit in Google Takeout. Choose the ZIP or Daily activity metrics.csv.",
   appleFile:"In Health, open your profile, then Export All Health Data. Choose the ZIP or export.xml.",
   local:"Files are read in this browser and never uploaded.",
-  yearSelect:"Choose a year", importInstead:"Use an import instead", range:"Date range",
+  importInstead:"Use an import instead", range:"Date range",
   bestMonth:"Best month", day10:"Days with 10K steps", leaderboard:"Challenge friends",
 };
 

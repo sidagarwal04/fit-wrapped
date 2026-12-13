@@ -23,7 +23,7 @@ export const ko: Copy = {
   question3: "무엇을 공유할 수 있나요?", answer3: "원하는 스토리 페이지를 이미지로 저장하거나 운동 카드를 꾸밀 수 있어요. 지원되는 브라우저에서는 돌아보기를 동영상으로 녹화할 수도 있어요.",
   step1: "Google Health를 연결하거나 활동 파일을 가져오세요.", step2: "한 주, 한 달, 한 해 또는 가져온 전체 기간을 선택하세요.",
   step3: "내 기록을 돌아보고 카드를 꾸미거나 친구에게 도전해 보세요.", joined: "챌린지 초대가 도착했어요. 참여하려면 계정을 연결하거나 활동 기록을 가져오세요.",
-  googleInfo: "활동 및 피트니스 데이터에 대한 읽기 전용 접근을 허용하세요. 서버에서 1년 치 걸음 수, 거리, 활동 시간, 에너지 소모량, 운동 기록을 요청해요. 건강 데이터는 데이터베이스에 보관하지 않아요.",
+  googleInfo: "활동 및 피트니스 데이터에 대한 읽기 전용 접근을 허용하세요. 서버에서 올해 1월 1일부터 오늘까지의 걸음 수, 거리, 활동 시간, 에너지 소모량, 운동 기록을 요청해요. 건강 데이터는 데이터베이스에 보관하지 않아요.",
   healthRequired: "활동 기록을 자동으로 가져오려면 Google Health 프로필이 필요해요. Google Fit 파일을 가져오면 프로필을 만들지 않아도 돼요.",
   checkingHealth: "Google Health에 연결하는 중…",
   unlinkedTitle: "Google 계정 연결하기",
@@ -36,6 +36,6 @@ export const ko: Copy = {
   fitFile: "Google Takeout에서 Fit만 선택하세요. ZIP 파일 또는 Daily activity metrics.csv를 선택하세요.",
   appleFile: "건강 앱에서 프로필을 열고 ‘모든 건강 데이터 내보내기’를 탭하세요. ZIP 파일 또는 export.xml을 선택하세요.",
   local: "파일은 이 브라우저에서만 읽으며 업로드되지 않아요.",
-  yearSelect: "연도 선택", importInstead: "대신 내보낸 파일 사용하기", range: "기간",
+  importInstead: "대신 내보낸 파일 사용하기", range: "기간",
   bestMonth: "최고의 달", day10: "만 보 달성 일수", leaderboard: "친구에게 도전하기",
 };

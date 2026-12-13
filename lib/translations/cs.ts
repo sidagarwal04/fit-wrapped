@@ -23,7 +23,7 @@ export const cs: Copy = {
   question3: "Co můžu sdílet?", answer3: "Ulož si libovolnou stránku příběhu jako obrázek, uprav tréninkovou kartu nebo v podporovaném prohlížeči nahraj souhrn jako video.",
   step1: "Propoj Google Health nebo importuj soubor s aktivitami.", step2: "Vyber týden, měsíc, rok nebo celou importovanou historii.",
   step3: "Přehraj si souhrn, uprav kartu nebo vyzvi přátele.", joined: "Máš pozvánku do výzvy. Pro účast propoj účet nebo importuj své aktivity.",
-  googleInfo: "Povol přístup k údajům o aktivitě a kondici jen pro čtení. Náš server si vyžádá kroky, vzdálenost, čas v pohybu, energii a tréninky za jeden rok. Databázi zdravotních údajů nevedeme.",
+  googleInfo: "Povol přístup k údajům o aktivitě a kondici jen pro čtení. Náš server si vyžádá kroky, vzdálenost, čas v pohybu, energii a tréninky od 1. ledna tohoto roku do dneška. Databázi zdravotních údajů nevedeme.",
   healthRequired: "K automatickému importu potřebuješ profil Google Health. Bez něj můžeš importovat soubor z Google Fit.",
   checkingHealth: "Připojování ke službě Google Health…",
   unlinkedTitle: "Propoj svůj účet Google",
@@ -36,6 +36,6 @@ export const cs: Copy = {
   fitFile: "V Google Takeout vyber jen Fit. Zvol archiv ZIP nebo soubor Daily activity metrics.csv.",
   appleFile: "V aplikaci Zdraví otevři svůj profil a zvol Exportovat veškerá zdravotní data. Vyber archiv ZIP nebo soubor export.xml.",
   local: "Soubory se čtou jen v tomto prohlížeči a nikdy se neodesílají na server.",
-  yearSelect: "Vyber rok", importInstead: "Použít raději export", range: "Období",
+  importInstead: "Použít raději export", range: "Období",
   bestMonth: "Nejlepší měsíc", day10: "Dny s 10 000 kroky", leaderboard: "Vyzvat přátele",
 };

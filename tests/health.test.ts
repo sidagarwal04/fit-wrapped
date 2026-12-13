@@ -2,12 +2,14 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { NextRequest } from "next/server";
 import { GET, POST } from "../app/api/google/route";
-import { fetchYear, scope } from "../lib/health";
-import { DAY, start, end } from "../lib/recap";
+import { fetchYearToDate, scope } from "../lib/health";
+import { DAY } from "../lib/recap";
 
 const identityUrl = "https://health.googleapis.com/v4/users/me/identity";
 
 test("closed-open 90-day windows cover 2026 exactly, follow pagination and convert millimeters", async t => {
+  t.mock.method(Date, "now", () => Date.UTC(2026, 11, 31, 12));
+  const start = Date.UTC(2026, 0, 1);
   let cursor = start;
   const date = { year: 2026, month: 1, day: 2 };
   t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
@@ -32,11 +34,12 @@ test("closed-open 90-day windows cover 2026 exactly, follow pagination and conve
     assert.equal(pageToken, "second");
     return Response.json({ rollupDataPoints: [{ civilStartTime, steps: { countSum: "3000" } }] });
   });
-  assert.deepEqual(await fetchYear("example"), [{ date: "2026-01-02", steps: 3000, meters: 2543 }]);
-  assert.equal(cursor, end);
+  assert.deepEqual(await fetchYearToDate("example"), [{ date: "2026-01-02", steps: 3000, meters: 2543 }]);
+  assert.equal(cursor, Date.UTC(2027, 0, 1));
 });
 
 test("daily activity and paginated exercise use local dates, actual minutes and active-only energy", async t => {
+  t.mock.method(Date, "now", () => Date.UTC(2025, 0, 15, 12));
   const civilStartTime = { date: { year: 2025, month: 1, day: 1 } };
   const filters: string[] = [];
   const windows: number[] = [];
@@ -70,7 +73,7 @@ test("daily activity and paginated exercise use local dates, actual minutes and 
       { activityLevel: "LIGHT", activeMinutesSum: "20" }, { activityLevel: "VIGOROUS", activeMinutesSum: "10" },
     ] } });
   });
-  assert.deepEqual(await fetchYear("example", Date.UTC(2025, 0, 16), 2025), [
+  assert.deepEqual(await fetchYearToDate("example"), [
     { date: "2025-01-01", steps: 0, kcal: 213.5, minutes: 30, workouts: [
       { date: "2025-01-01", time: "00:30", type: "Cycling", minutes: 30, meters: 5000, steps: 100 },
     ] },
@@ -82,7 +85,7 @@ test("daily activity and paginated exercise use local dates, actual minutes and 
   assert.deepEqual(filters, Array(2).fill('exercise.interval.civil_start_time >= "2025-01-01T00:00:00" AND exercise.interval.civil_start_time < "2025-01-16T00:00:00"'));
 });
 
-test("unlinked accounts keep their selected year and never request activity", async t => {
+test("unlinked accounts never request activity or carry a year into retry", async t => {
   const origin = process.env.APP_ORIGIN || "http://localhost:3000";
   const post = new NextRequest(`${origin}/api/google`, { method: "POST", headers: { origin } });
   post.cookies.set("fit-code", JSON.stringify({ code: "mock-code", verifier: "test", year: 2025 }));
@@ -99,7 +102,7 @@ test("unlinked accounts keep their selected year and never request activity", as
   assert.deepEqual(calls, ["https://oauth2.googleapis.com/token", identityUrl]);
   assert.equal(reply.status, 409);
   assert.equal(reply.cookies.get("fit-code")?.maxAge, 0);
-  assert.deepEqual(await reply.json(), { error: "unlinked", year: 2025 });
+  assert.deepEqual(await reply.json(), { error: "unlinked" });
 });
 
 test("other identity failures stop the import without suggesting account setup", async t => {
@@ -108,19 +111,21 @@ test("other identity failures stop the import without suggesting account setup",
     calls.push(url);
     return calls.length === 1 ? Response.json({}, { status: 403 }) : Response.json({});
   });
-  await assert.rejects(fetchYear("example", start + DAY), /permission/);
-  await assert.rejects(fetchYear("example", start + DAY), /api/);
+  await assert.rejects(fetchYearToDate("example"), /permission/);
+  await assert.rejects(fetchYearToDate("example"), /api/);
   assert.deepEqual(calls, [identityUrl, identityUrl]);
 });
 
 test("an account unlinked after the identity check still gets setup guidance", async t => {
+  t.mock.method(Date, "now", () => Date.UTC(2027, 0, 1));
   t.mock.method(globalThis, "fetch", async (url: string) => url === identityUrl
     ? Response.json({ healthUserId: "example" })
     : Response.json({ error: "ACCOUNT_NOT_LINKED" }, { status: 403 }));
-  await assert.rejects(fetchYear("example", start + DAY), /unlinked/);
+  await assert.rejects(fetchYearToDate("example"), /unlinked/);
 });
 
 test("Google authorization round trip uses only the read scope and returns daily totals, not tokens", async t => {
+  t.mock.method(Date, "now", () => Date.UTC(2028, 1, 29, 12));
   process.env.GOOGLE_CLIENT_ID = "mock-client";
   process.env.GOOGLE_CLIENT_SECRET = "mock-secret";
   const origin = process.env.APP_ORIGIN || "http://localhost:3000";
@@ -131,11 +136,13 @@ test("Google authorization round trip uses only the read scope and returns daily
   assert.equal(consent.searchParams.get("redirect_uri"), base);
   const state = consent.searchParams.get("state")!;
   const cookie = first.cookies.get("fit-auth")!;
+  assert.equal(cookie.value.split(".").length, 2);
   const cb = new NextRequest(`${base}?state=${state}&code=mock-code&year=2024`);
-  cb.cookies.set(cookie.name, cookie.value);
+  cb.cookies.set(cookie.name, `${cookie.value}.2023`); // Legacy sign-in cookie.
   const redirect = GET(cb);
   assert.equal(redirect.headers.get("location"), `${origin}/#connected`);
   const pending = redirect.cookies.get("fit-code")!;
+  assert.deepEqual(JSON.parse(pending.value), { code: "mock-code", verifier: cookie.value.split(".")[1] });
   const post = new NextRequest(base, { method: "POST", headers: { origin } });
   post.cookies.set(pending.name, pending.value);
   const ranges: { start: { date: object }; end: { date: object } }[] = [];
@@ -158,19 +165,37 @@ test("Google authorization round trip uses only the read scope and returns daily
   assert.ok(calls.slice(1).every(url => url.startsWith("https://health.googleapis.com/v4/users/me/dataTypes/")));
   assert.equal(reply.cookies.get("fit-code")?.maxAge, 0);
   assert.deepEqual(await reply.json(), { days: [] });
-  assert.deepEqual(ranges[0].start.date, { year: 2025, month: 1, day: 1 });
-  assert.deepEqual(ranges.at(-1)?.end.date, { year: 2026, month: 1, day: 1 });
+  assert.deepEqual(ranges[0].start.date, { year: 2028, month: 1, day: 1 });
+  assert.deepEqual(ranges.at(-1)?.end.date, { year: 2028, month: 3, day: 1 });
 });
 
-test("only a bounded calendar year is carried through authorization", () => {
-  process.env.GOOGLE_CLIENT_ID = "mock-client";
-  process.env.GOOGLE_CLIENT_SECRET = "mock-secret";
-  const base = `${process.env.APP_ORIGIN || "http://localhost:3000"}/api/google`;
-  for (const [value, expected] of [["", 2026], ["2024.5", 2026], ["2099", 2026], ["1900", 2000]]) {
-    const first = GET(new NextRequest(`${base}?start&year=${value}`));
-    const state = new URL(first.headers.get("location")!).searchParams.get("state");
-    const callback = new NextRequest(`${base}?state=${state}&code=mock-code`);
-    callback.cookies.set("fit-auth", first.cookies.get("fit-auth")!.value);
-    assert.equal(JSON.parse(GET(callback).cookies.get("fit-code")!.value).year, expected);
-  }
-});
+for (const { now, offset, year, endDay } of [
+  { now: "2027-12-31T18:29:59Z", offset: "-330", year: 2027, endDay: 1 },
+  { now: "2027-12-31T18:30:00Z", offset: "-330", year: 2028, endDay: 2 },
+  { now: "2028-01-01T02:00:00Z", offset: "480", year: 2027, endDay: 1 },
+  { now: "2028-01-01T02:00:00Z", offset: "999999", year: 2028, endDay: 2 },
+]) {
+  test(`Google imports use local year to date at ${now} with offset ${offset}, ignoring stale years`, async t => {
+    t.mock.method(Date, "now", () => Date.parse(now));
+    const origin = process.env.APP_ORIGIN || "http://localhost:3000";
+    const post = new NextRequest(`${origin}/api/google?year=2023`, {
+      method: "POST", headers: { origin, "x-timezone-offset": offset },
+    });
+    post.cookies.set("fit-code", JSON.stringify({ code: "mock-code", verifier: "test", year: 2024 }));
+    const ranges: { start: { date: object }; end: { date: object } }[] = [];
+    const filters: string[] = [];
+    t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
+      if (url.includes("oauth2")) return Response.json({ scope, access_token: "mock-access" });
+      if (url === identityUrl) return Response.json({ healthUserId: "example" });
+      if (url.includes("/steps/")) ranges.push(JSON.parse(String(init.body)).range);
+      if (url.includes("/exercise/")) filters.push(new URL(url).searchParams.get("filter")!);
+      return Response.json({});
+    });
+    const reply = await POST(post);
+    assert.equal(reply.status, 200);
+    assert.deepEqual(ranges[0].start.date, { year, month: 1, day: 1 });
+    assert.deepEqual(ranges.at(-1)?.end.date, { year: 2028, month: 1, day: endDay });
+    assert.ok(filters[0].includes(`>= "${year}-01-01T00:00:00"`));
+    assert.ok(filters.at(-1)?.endsWith(`< "2028-01-0${endDay}T00:00:00"`));
+  });
+}

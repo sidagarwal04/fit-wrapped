@@ -23,7 +23,7 @@ export const nl: Copy = {
   question3: "Wat kan ik delen?", answer3: "Sla elke pagina van je verhaal op als afbeelding, pas een trainingskaart aan of neem je terugblik op als video in een ondersteunde browser.",
   step1: "Koppel Google Health of importeer je activiteitenbestand.", step2: "Kies een week, maand, jaar of je volledige geïmporteerde geschiedenis.",
   step3: "Speel je terugblik af, pas een kaart aan of daag vrienden uit.", joined: "Je bent uitgenodigd voor een uitdaging. Koppel je account of importeer je activiteiten om mee te doen.",
-  googleInfo: "Geef alleen leestoegang tot je activiteits- en fitnessgegevens. Onze server vraagt voor één jaar je stappen, afstand, actieve tijd, energie en trainingen op. We houden geen database met gezondheidsgegevens bij.",
+  googleInfo: "Geef alleen leestoegang tot je activiteits- en fitnessgegevens. Onze server vraagt je stappen, afstand, actieve tijd, energie en trainingen van 1 januari van dit jaar tot en met vandaag op. We houden geen database met gezondheidsgegevens bij.",
   healthRequired: "Voor automatisch importeren heb je een Google Health-profiel nodig. Je kunt ook zonder profiel een bestand uit Google Fit importeren.",
   checkingHealth: "Verbinding maken met Google Health…",
   unlinkedTitle: "Koppel je Google-account",
@@ -36,6 +36,6 @@ export const nl: Copy = {
   fitFile: "Selecteer alleen Fit in Google Takeout. Kies het ZIP-bestand of Daily activity metrics.csv.",
   appleFile: "Open je profiel in Gezondheid en kies ‘Exporteer alle gezondheidsgegevens’. Kies het ZIP-bestand of export.xml.",
   local: "Bestanden worden alleen in deze browser gelezen en nooit geüpload.",
-  yearSelect: "Kies een jaar", importInstead: "Liever een export gebruiken", range: "Periode",
+  importInstead: "Liever een export gebruiken", range: "Periode",
   bestMonth: "Beste maand", day10: "Dagen met 10.000 stappen", leaderboard: "Vrienden uitdagen",
 };

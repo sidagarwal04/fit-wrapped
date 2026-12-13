@@ -23,7 +23,7 @@ export const de: Copy = {
   question3: "Was kann ich teilen?", answer3: "Speichere jede Seite deiner Story als Bild, gestalte eine Trainingskarte oder nimm deinen Rückblick in einem unterstützten Browser als Video auf.",
   step1: "Verbinde Google Health oder importiere deine Aktivitätsdatei.", step2: "Wähle eine Woche, einen Monat, ein Jahr oder deinen gesamten importierten Verlauf.",
   step3: "Starte deinen Rückblick, gestalte eine Karte oder fordere Freunde heraus.", joined: "Du wurdest zu einem Wettkampf eingeladen. Verbinde dein Konto oder importiere deine Aktivitäten, um mitzumachen.",
-  googleInfo: "Erlaube den reinen Lesezugriff auf deine Aktivitäts- und Fitnessdaten. Unser Server ruft Schritte, Distanz, aktive Zeit, Energieverbrauch und Trainings für ein Jahr ab. Wir führen keine Datenbank mit Gesundheitsdaten.",
+  googleInfo: "Erlaube den reinen Lesezugriff auf deine Aktivitäts- und Fitnessdaten. Unser Server ruft Schritte, Distanz, aktive Zeit, Energieverbrauch und Trainings vom 1. Januar dieses Jahres bis heute ab. Wir führen keine Datenbank mit Gesundheitsdaten.",
   healthRequired: "Für den automatischen Import brauchst du ein Google-Health-Profil. Ohne Profil kannst du stattdessen eine Datei aus Google Fit importieren.",
   checkingHealth: "Verbindung zu Google Health wird hergestellt…",
   unlinkedTitle: "Verknüpfe dein Google-Konto",
@@ -36,6 +36,6 @@ export const de: Copy = {
   fitFile: "Wähle in Google Takeout nur Fit aus. Wähle die ZIP-Datei oder Daily activity metrics.csv.",
   appleFile: "Öffne in Health dein Profil und tippe auf „Alle Gesundheitsdaten exportieren“. Wähle die ZIP-Datei oder export.xml.",
   local: "Dateien werden in diesem Browser gelesen und nie hochgeladen.",
-  yearSelect: "Jahr wählen", importInstead: "Stattdessen Export verwenden", range: "Zeitraum",
+  importInstead: "Stattdessen Export verwenden", range: "Zeitraum",
   bestMonth: "Bester Monat", day10: "Tage mit 10.000 Schritten", leaderboard: "Freunde herausfordern",
 };
