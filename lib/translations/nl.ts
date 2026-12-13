@@ -26,7 +26,7 @@ export const nl: Copy = {
   step1: "Koppel Google Health of importeer je activiteitenbestand.", step2: "Kies een week, maand of jaar.",
   step3: "Speel je terugblik af, pas een kaart aan of daag vrienden uit.", joined: "Je bent uitgenodigd voor een uitdaging. Koppel je account of importeer je activiteiten om mee te doen.",
   googleInfo: "We vragen alleen leestoegang tot je stappen, afstand, actieve tijd, energieverbruik en trainingen van 1 januari van dit jaar tot en met vandaag. Onze server bewaart je activiteitengeschiedenis niet.",
-  sessionInfo: "Dit tabblad bewaart tijdelijk een kopie van je activiteiten zodat je de pagina kunt vernieuwen. Na het importeren kun je de kopie wissen via Privacy onderaan de pagina.",
+  sessionInfo: "Gedeeld apparaat? Vink uit voor alleen dit tabblad. Een geslaagde import vervangt de opgeslagen kopie. Wis die via Privacy.",
   healthRequired: "Ook als je Google Fit al gebruikt, heeft Fit Wrapped een Google Health-profiel nodig om je activiteiten automatisch te importeren.",
   checkingHealth: "Verbinding maken met Google Health…",
   unlinkedTitle: "Google Health instellen",

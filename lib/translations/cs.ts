@@ -26,7 +26,7 @@ export const cs: Copy = {
   step1: "Propoj Google Health nebo importuj soubor s aktivitami.", step2: "Vyber týden, měsíc nebo rok.",
   step3: "Přehraj si souhrn, uprav kartu nebo vyzvi přátele.", joined: "Máš pozvánku do výzvy. Pro účast propoj účet nebo importuj své aktivity.",
   googleInfo: "Žádáme jen o čtení údajů o krocích, vzdálenosti, čase v pohybu, vydané energii a trénincích od 1. ledna tohoto roku do dneška. Náš server historii aktivit neukládá.",
-  sessionInfo: "Tato karta dočasně uchová kopii aktivit pro případ obnovení stránky. Po importu ji můžeš vymazat v části Soukromí dole na stránce.",
+  sessionInfo: "Sdílené zařízení? Zruš zaškrtnutí a ponech data jen na této kartě. Úspěšný import nahradí uloženou kopii. Vymažeš ji v části Soukromí.",
   healthRequired: "I když už používáš Google Fit, Fit Wrapped potřebuje k automatickému importu aktivit profil Google Health.",
   checkingHealth: "Připojování ke službě Google Health…",
   unlinkedTitle: "Nastav si Google Health",

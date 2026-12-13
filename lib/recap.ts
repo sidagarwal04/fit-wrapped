@@ -20,7 +20,7 @@ export type Day = {
   date: string; steps: number; meters?: number; minutes?: number; kcal?: number;
   workouts?: Workout[]; missingSteps?: boolean;
 };
-export type Source = "Demo" | "Google Health" | "Takeout" | "Apple Health" | "Local";
+export type Source = "Demo" | "Google Health" | "Google Health + Takeout" | "Takeout" | "Apple Health" | "Local";
 
 export function dateLabel(date: string, options: Intl.DateTimeFormatOptions) {
   return new Date(date).toLocaleDateString("en-US", { ...options, timeZone: "UTC" });

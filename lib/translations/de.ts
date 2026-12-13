@@ -26,7 +26,7 @@ export const de: Copy = {
   step1: "Verbinde Google Health oder importiere deine Aktivitätsdatei.", step2: "Wähle eine Woche, einen Monat oder ein Jahr.",
   step3: "Starte deinen Rückblick, gestalte eine Karte oder fordere Freunde heraus.", joined: "Du wurdest zu einem Wettkampf eingeladen. Verbinde dein Konto oder importiere deine Aktivitäten, um mitzumachen.",
   googleInfo: "Wir bitten nur um Lesezugriff auf Schritte, Distanz, aktive Zeit, Energieverbrauch und Trainings vom 1. Januar dieses Jahres bis heute. Unser Server speichert deinen Aktivitätsverlauf nicht.",
-  sessionInfo: "Dieser Tab speichert für das Neuladen vorübergehend eine Kopie deiner Aktivitäten. Nach dem Import kannst du sie unten auf der Seite unter Datenschutz löschen.",
+  sessionInfo: "Geteiltes Gerät? Entferne das Häkchen für diesen Tab allein. Ein erfolgreicher Import ersetzt die gespeicherte Kopie. Löschen unter Datenschutz.",
   healthRequired: "Auch wenn du Google Fit schon nutzt, braucht Fit Wrapped für den automatischen Import deiner Aktivitäten ein Google-Health-Profil.",
   checkingHealth: "Verbindung zu Google Health wird hergestellt…",
   unlinkedTitle: "Google Health einrichten",

@@ -2,20 +2,23 @@
 
 import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { ArrowRight, ChevronDown, CirclePlay, Dumbbell, Earth, FileUp, LoaderCircle, LogOut, Menu, Play, Plus, ShieldCheck, Sparkles, Trophy, Upload, Users, X } from "lucide-react";
+import { ChevronDown, Earth, FileUp, LoaderCircle, LogOut, Menu, Play, ShieldCheck, Sparkles, Upload, Users, X } from "lucide-react";
 import { demoDays, summarize, YEAR, type Day } from "../lib/recap";
 import { highlights } from "../lib/periods";
 import type { StoryCard } from "../lib/artwork";
 import { copy, languages } from "../lib/copy";
-import { faq } from "../lib/faq";
-import { activitySession } from "../lib/activity-session";
+import { activitySession, fileSource, savedActivityKey, type Retention } from "../lib/activity-session";
 import { coverageGap } from "../lib/fit-recovery";
 import { recoveryCopy, takeoutUrl } from "../lib/recovery-copy";
 import { Athlete, Brand, Google } from "./Brand";
 import Dashboard, { type Account, type Tab } from "./Dashboard";
+import Faq from "./Faq";
+import Features from "./Features";
 import FitRecovery from "./FitRecovery";
 import GoogleConnection from "./GoogleConnection";
 import Privacy from "./Privacy";
+import { privacyCopy } from "./privacy-copy";
+import RememberActivity from "./RememberActivity";
 
 const Story = dynamic(() => import("./Story"));
 type Panel = "import" | "google" | "connecting" | "unlinked" | "recovery" | "recovered" | "loading" | "error" | "privacy" | "terms" | "how" | "data";
@@ -31,6 +34,9 @@ const errors: Record<string,string> = {
 
 export default function Home({ configured }: { configured:boolean }) {
   const [account,setAccount] = useState<Account>();
+  const [remember,setRemember] = useState(true);
+  const [retention,setRetention] = useState<Retention>();
+  const [clearFailed,setClearFailed] = useState(false);
   const [importId,setImportId] = useState(0);
   const [demoCards,setDemoCards] = useState<StoryCard[]>();
   const [locale,setLocale] = useState("en");
@@ -39,22 +45,19 @@ export default function Home({ configured }: { configured:boolean }) {
   const [menu,setMenu] = useState(false);
   const [invite,setInvite] = useState<string>();
   const initialized = useRef(false);
+  const revision = useRef(0);
   const destination = useRef<Tab>("overview");
   const dialog = useRef<HTMLDialogElement>(null);
   const file = useRef<HTMLInputElement>(null);
   const t = copy(locale);
   const guide = recoveryCopy(locale);
+  const privacy = privacyCopy(locale);
+  const warning = retention === "fallback" || retention === "memory";
   const gap = account && coverageGap(account.source, account.days);
   const busy = panel === "loading" || panel === "connecting";
   const titles = {import:t.importTitle, google:t.connect, connecting:t.checkingHealth, unlinked:t.unlinkedTitle,
     recovery:guide.title, recovered:guide.updated,
     loading:t.loading, error:t.data, privacy:t.privacy, terms:t.terms, how:t.how, data:t.data};
-  const features = [
-    {icon:CirclePlay,title:t.monthlies,body:t.desc1,tab:"demo"},
-    {icon:Trophy,title:t.achievements,body:t.desc2,tab:"overview"},
-    {icon:Users,title:t.matchups,body:t.desc3,tab:"matchups"},
-    {icon:Dumbbell,title:t.workoutHistory,body:t.desc4,tab:"workouts"},
-  ] as const;
   function fail(reason:string) {
     if (reason === "unlinked") return setPanel("unlinked");
     setError(errors[reason] || errors.api);
@@ -63,6 +66,7 @@ export default function Home({ configured }: { configured:boolean }) {
   function rememberDestination() {
     activitySession.beginGoogle(destination.current,destination.current === "matchups" ? invite : undefined);
     setAccount(undefined);
+    setRetention(undefined);
   }
   function clearShortcut(tab:Tab) {
     // Don't let the original shortcut override a later tab choice on reload.
@@ -71,14 +75,24 @@ export default function Home({ configured }: { configured:boolean }) {
     if (tab !== "matchups") url.searchParams.delete("invite");
     if (url.href !== location.href) history.replaceState(null,"",url);
   }
+  function commit(next:Account, persist = remember) {
+    const result = activitySession.save(next,persist);
+    if (!result) {
+      if (activitySession.isCurrent()) fail("file");
+      else exit();
+      return false;
+    }
+    setClearFailed(activitySession.removalFailed);
+    setRetention(result);
+    setAccount(next);
+    return true;
+  }
   function open(days:Day[],source:Account["source"],tab:Tab,invitation?:string) {
     if (!days.length) return fail("empty");
-    const next = {days, source, tab, invite:invitation};
-    activitySession.save(next);
+    if (!commit({days, source, tab, invite:invitation})) return;
     clearShortcut(tab);
     // A new import must drop the previous name and photos, even for identical date ranges.
     setImportId(id => id + 1);
-    setAccount(next);
     setMenu(false);
     // Only a fresh connection opens the guide. Reloads restore the dashboard
     // directly, with the same optional entry until the gap is filled.
@@ -86,12 +100,13 @@ export default function Home({ configured }: { configured:boolean }) {
     window.scrollTo(0,0);
   }
   function recover(days: Day[]) {
-    if (account?.source !== "Google Health") return;
+    if (!account || !gap) return;
     // Keep the dashboard mounted so the name, designs, view and invite survive.
-    const next = {...account,days};
-    activitySession.save(next);
-    setAccount(next);
-    setPanel("recovered");
+    if (commit({...account,source:"Google Health + Takeout",days})) setPanel("recovered");
+  }
+  function rememberCurrent() {
+    if (!account || !fileSource(account.source)) return;
+    if (commit(account,true)) setRemember(true);
   }
   function demo() {
     const {cards} = highlights(summarize(demoDays())!,String(YEAR),locale,t);
@@ -103,13 +118,6 @@ export default function Home({ configured }: { configured:boolean }) {
   function startFromDemo(next:"google" | "import") {
     setDemoCards(undefined);
     setPanel(next);
-  }
-  function feature(tab:Tab | "demo") {
-    if (tab === "demo") return demo();
-    destination.current = tab;
-    if (tab !== "matchups") return setPanel("data");
-    setAccount({days:[],source:"Local",tab,invite});
-    window.scrollTo(0,0);
   }
   function selectTab(tab:Tab) {
     if (!account) return;
@@ -131,8 +139,11 @@ export default function Home({ configured }: { configured:boolean }) {
     window.scrollTo(0,0);
   }
   function exit() {
-    activitySession.clear();
+    revision.current++;
+    setClearFailed(!activitySession.clear());
+    setRetention(undefined);
     setAccount(undefined);
+    setDemoCards(undefined);
     setPanel(undefined);
     setInvite(undefined);
     destination.current = "overview";
@@ -140,11 +151,27 @@ export default function Home({ configured }: { configured:boolean }) {
     window.scrollTo(0,0);
   }
   useEffect(() => {
+    // Other tabs may forget or replace this recap while a file is being read,
+    // or while this page is suspended in the back/forward cache.
+    function check() {
+      if (!activitySession.isCurrent()) exit();
+    }
+    function changed(event: StorageEvent) {
+      if (event.key === savedActivityKey || event.key === null) check();
+    }
+    window.addEventListener("storage",changed);
+    window.addEventListener("pageshow",check);
+    return () => {
+      window.removeEventListener("storage",changed);
+      window.removeEventListener("pageshow",check);
+    };
+  },[]);
+  useEffect(() => {
     // Consume the one-time callback only once, including in React Strict Mode.
     if (initialized.current) return;
     initialized.current = true;
     const url = new URL(location.href);
-    const {callback,invite:invitation,tab,activity} = activitySession.restore(url);
+    const {callback,invite:invitation,tab,activity,remembered} = activitySession.restore(url);
     try {
       const choice = localStorage.getItem("fit-lang") || navigator.language.split("-")[0];
       if (Object.hasOwn(languages,choice)) setLocale(choice);
@@ -154,7 +181,11 @@ export default function Home({ configured }: { configured:boolean }) {
     if (!callback) {
       const shortcut = url.searchParams.get("view");
       if (shortcut && shortcut !== tab) clearShortcut(tab);
-      if (activity) setAccount({...activity,tab,invite:invitation});
+      if (activity) {
+        setAccount({...activity,tab,invite:invitation});
+        setRetention(remembered ? "saved" : "tab");
+        if (!remembered && fileSource(activity.source)) setRemember(false);
+      }
       else if (tab === "matchups") setAccount({days:[],source:"Local",tab,invite:invitation});
       else if (shortcut) setPanel("data");
       return;
@@ -180,14 +211,13 @@ export default function Home({ configured }: { configured:boolean }) {
   },[panel]);
 
   async function takeout(input:File) {
-    activitySession.clear();
-    setAccount(undefined);
+    const current = revision.current;
     setPanel("loading");
     try {
       const {readImport} = await import("../lib/import");
       const {days,source} = await readImport(input);
-      open(days,source,destination.current,invite);
-    } catch { fail("file"); }
+      if (current === revision.current) open(days,source,destination.current,invite);
+    } catch { if (current === revision.current) fail("file"); }
   }
   const google = <button className="action primary" onClick={() => setPanel("google")}><span className="g"><Google/></span>{t.google}</button>;
   const upload = <button className="action" onClick={() => setPanel("import")}><Upload/>{t.upload}</button>;
@@ -210,11 +240,18 @@ export default function Home({ configured }: { configured:boolean }) {
               {Object.entries(languages).map(([key,label]) => <option key={key} value={key}>{label}</option>)}
             </select>
           </label>
-          {account ? <button className="action" onClick={exit} aria-label={t.leave}><LogOut/><span>{t.leave}</span></button> : preview}
+          {account ? <button className="action" onClick={exit} aria-label={t.leave} title={retention && privacy.clear}>
+            <LogOut/><span>{t.leave}</span>
+          </button> : preview}
           {!account && <button aria-label="Menu" aria-expanded={menu} className="burger" onClick={() => setMenu(!menu)}>{menu ? <X/> : <Menu/>}</button>}
         </div>
       </div>
     </header>
+    {clearFailed && <p className="storage-status shell" role="alert">{privacy.clearFailed}</p>}
+    {retention && <div className="storage-status shell" role={warning ? "alert" : "status"}>
+      {privacy.status[retention]}
+      <button onClick={() => setPanel("privacy")} aria-haspopup="dialog">{t.privacy}</button>
+    </div>}
     {account ? <Dashboard key={importId} account={account} locale={locale}
       onRecover={gap ? () => setPanel("recovery") : undefined}
       selectTab={selectTab} change={next => { destination.current=account.tab; setPanel(next); }}/> :
@@ -230,26 +267,8 @@ export default function Home({ configured }: { configured:boolean }) {
           </div>
           <Athlete t={t} locale={locale}/>
         </section>
-        <section id="features">
-          <h2>{t.section}</h2>
-          <div className="features">
-            {features.map(({title,body,icon:Icon,tab},i) =>
-              <button key={tab} onClick={() => feature(tab)} title={tab==="demo" ? t.demo : title}>
-                <i className={`tone tone-${i}`}><Icon size={24}/></i>
-                <ArrowRight size={19}/>
-                <strong>{title}</strong>
-                <span>{body}</span>
-              </button>)}
-          </div>
-        </section>
-        <section id="faq" aria-labelledby="faq-title" style={{overflowWrap:"anywhere"}}>
-          <h2 id="faq-title">{t.faq}</h2>
-          {Object.entries(faq(locale)).map(([topic,[question,answer]]) =>
-            <details key={topic}>
-              <summary><span>{question}</span><Plus aria-hidden="true"/></summary>
-              <p>{answer}</p>
-            </details>)}
-        </section>
+        <Features t={t}/>
+        <Faq locale={locale}/>
       </main>}
     <footer className="shell"><span>Fit Wrapped · Sid Agarwal</span>
       <button onClick={() => setPanel("privacy")}>{t.privacy}</button><button onClick={() => setPanel("terms")}>{t.terms}</button>
@@ -274,14 +293,17 @@ export default function Home({ configured }: { configured:boolean }) {
           {[t.step1,t.step2,t.step3].map((step,i) => <p className="how-step" key={step}><b>{i+1}</b>{step}</p>)}
           {preview}
         </>}
+        {(panel === "google" || panel === "unlinked") && configured && <small>{privacy.replace}</small>}
         {(panel === "google" || panel === "unlinked") &&
           <GoogleConnection t={t} configured={configured} unlinked={panel === "unlinked"}
             onGoogle={rememberDestination} onImport={() => setPanel("import")}/>}
         {panel === "google" && !configured && preview}
         {panel === "recovery" && gap && account && <FitRecovery locale={locale} gap={gap} days={account.days}
+          remember={remember} onRemember={setRemember}
           onMerge={recover} onContinue={() => setPanel(undefined)}/>}
         {panel === "recovered" && account && <>
           <p>{t.tracked}: {account.days.length.toLocaleString(locale)}</p>
+          {retention && <small role={warning ? "alert" : "status"}>{privacy.status[retention]}</small>}
           <button className="action primary" onClick={() => setPanel(undefined)}>{t.close}</button>
         </>}
         {panel === "import" && <>
@@ -289,7 +311,7 @@ export default function Home({ configured }: { configured:boolean }) {
             <br/>{guide.create}<br/>{t.fitFile}</p>
           <p><b>Apple Health</b><br/>{t.appleFile}</p>
           <small><ShieldCheck size={17}/>{t.local}</small>
-          <p>{t.sessionInfo}</p>
+          <RememberActivity locale={locale} checked={remember} onChange={setRemember}/>
           <input hidden type="file" accept=".zip,.csv,.xml" ref={file} onChange={e => {
             const input = e.target.files?.[0];
             if(input) void takeout(input);
@@ -302,7 +324,10 @@ export default function Home({ configured }: { configured:boolean }) {
           {panel === "error" && <p role="alert">{error}</p>}
           {google}{upload}{!account && preview}
         </>}
-        {panel === "privacy" && <Privacy locale={locale} onClear={account?.days.length ? exit : undefined}/>}
+        {panel === "privacy" && <Privacy locale={locale} retention={retention}
+          onRemember={retention !== "saved" && fileSource(account?.source) ? rememberCurrent : undefined}
+          combined={account?.source === "Google Health + Takeout"}
+          onClear={account?.days.length ? exit : undefined}/>}
         {panel === "terms" && <p>Fit Wrapped is independent of Google and Apple. Use only activity records you’re authorized to share. Results depend on your data coverage and may differ from your device. This is not medical advice. Review any card or challenge score before sharing it.</p>}
       </section>}
     </dialog>

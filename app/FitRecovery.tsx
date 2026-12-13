@@ -4,16 +4,19 @@ import { copy } from "../lib/copy";
 import type { CoverageGap } from "../lib/fit-recovery";
 import type { Day } from "../lib/recap";
 import { recoveryCopy, takeoutUrl } from "../lib/recovery-copy";
+import RememberActivity from "./RememberActivity";
 
 type Props = {
   locale: string;
   gap: CoverageGap;
   days: Day[];
+  remember: boolean;
+  onRemember: (value: boolean) => void;
   onMerge: (days: Day[]) => void;
   onContinue: () => void;
 };
 
-export default function FitRecovery({ locale, gap, days, onMerge, onContinue }: Props) {
+export default function FitRecovery({ locale, gap, days, remember, onRemember, onMerge, onContinue }: Props) {
   const t = copy(locale);
   const guide = recoveryCopy(locale);
   const date = new Date(gap.first).toLocaleDateString(locale, { month: "long", day: "numeric", timeZone: "UTC" });
@@ -52,6 +55,7 @@ export default function FitRecovery({ locale, gap, days, onMerge, onContinue }: 
       </li>
       <li>
         <p>{guide.wait}</p>
+        <RememberActivity locale={locale} combined checked={remember} onChange={onRemember} disabled={status === "reading"}/>
         <input hidden type="file" ref={input} accept=".zip" onChange={event => {
           const file = event.currentTarget.files?.[0];
           event.currentTarget.value = "";

@@ -40,7 +40,7 @@ const en = {
   step1:"Connect Google Health or import your activity file.", step2:"Choose a week, month, or year.",
   step3:"Play your wrap, personalize a card, or challenge friends.", joined:"You’ve been invited to a matchup. Connect or import your activity to join.",
   googleInfo:"We request read-only access to your steps, distance, active time, energy and workouts from January 1 of this year through today. Our server doesn’t store your activity history.",
-  sessionInfo:"This tab keeps a temporary copy for page refreshes. After importing, open Privacy at the bottom of the page to clear it.",
+  sessionInfo: "Shared device? Uncheck for this tab only. A successful import replaces any saved copy. Clear it in Privacy.",
   healthRequired:"Even if you already use Google Fit, Fit Wrapped needs a Google Health profile to import your activity automatically.",
   checkingHealth:"Connecting to Google Health…",
   unlinkedTitle:"Set up Google Health",

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createActivitySession } from "../lib/activity-session";
+import { createActivitySession, savedActivityKey } from "../lib/activity-session";
 import { coverageGap, mergeFitDays } from "../lib/fit-recovery";
 import type { Account } from "../app/Dashboard";
 
@@ -33,7 +33,7 @@ test("reload restores only imported activity and the current dashboard tab until
     reload().save({...account,source,days,invite:"omit"});
     assert.equal([...data.values()].join("").includes("omit"),false);
     assert.deepEqual(reload().restore(url()), {
-      activity: {source,days:account.days}, tab:"workouts", invite:undefined, callback:false,
+      activity: {source,days:account.days}, tab:"workouts", invite:undefined, callback:false, remembered:false,
     });
     reload().selectTab("matchups");
     assert.equal(reload().restore(url()).tab,"matchups");
@@ -101,7 +101,7 @@ test("a new Google connection drops the old activity and consumes its return des
   reload().beginGoogle("matchups","sample");
   assert.equal(reload().restore(url()).activity,undefined);
   assert.deepEqual(reload().restore(url("#connected")), {
-    callback:true, invite:"sample", tab:"matchups", activity:undefined,
+    callback:true, invite:"sample", tab:"matchups", activity:undefined, remembered:false,
   });
   assert.equal(data.size,0);
   reload().beginGoogle("workouts");
@@ -144,4 +144,148 @@ test("blocked storage preserves deep links and failed writes never restore an ol
   store.setItem = () => { throw new Error("full"); };
   reload().save({...account,days:[{date,steps:1}]});
   assert.equal(reload().restore(url()).activity,undefined);
+});
+
+function browser() {
+  const device = tabStorage();
+  function open(tab = tabStorage()) {
+    return createActivitySession(() => tab.store, () => device.store);
+  }
+  return {device,open};
+}
+
+const file: Account = {...account,source:"Takeout"};
+
+test("file imports reopen in a fresh tab without duplicating activity or persisting private extras", () => {
+  for (const source of ["Takeout","Apple Health"] as const) {
+    const {device,open} = browser();
+    const tab = tabStorage();
+    const days = file.days.map(day => ({...day, token:"omit", photo:"omit"}));
+    assert.equal(open(tab).save({...file,source,days,invite:"omit"}),"saved");
+    assert.deepEqual([...tab.data],[["fit-tab","workouts"]]);
+    assert.deepEqual(JSON.parse(device.data.get(savedActivityKey)!),{source,days:file.days});
+    assert.equal(open(tab).restore(url()).tab,"workouts");
+    const entry = open().restore(url());
+    assert.equal(entry.remembered,true);
+    assert.equal(entry.tab,"overview");
+    assert.deepEqual(entry.activity,{source,days:file.days});
+    const invited = open().restore(url("?invite=sample"));
+    assert.equal(invited.tab,"matchups");
+    assert.equal(invited.invite,"sample");
+    assert.equal(browser().open().restore(url()).activity,undefined);
+  }
+});
+
+test("only an explicit save upgrades a legacy file tab; successful opt-out replaces the saved recap", () => {
+  const {device,open} = browser();
+  const tab = tabStorage();
+  tab.reload().save(file);
+  const session = open(tab);
+  const legacy = session.restore(url());
+  assert.equal(legacy.remembered,false);
+  assert.deepEqual(legacy.activity?.days,file.days);
+  assert.equal(device.data.size,0);
+  assert.equal(open().restore(url()).activity,undefined);
+  assert.equal(session.save({...legacy.activity!,tab:legacy.tab},true),"saved");
+  assert.equal(open().restore(url()).remembered,true);
+  assert.equal(session.save({...file,source:"Apple Health"},false),"tab");
+  assert.equal(open(tab).restore(url()).activity?.source,"Apple Health");
+  assert.equal(open().restore(url()).activity,undefined);
+});
+
+test("a restored tab can clear all saved copies; stale tabs cannot delete a later replacement", () => {
+  const {device,open} = browser();
+  const original = tabStorage();
+  device.data.set("fit-lang","cs");
+  const first = open(original);
+  first.save(file);
+  const restored = open();
+  restored.restore(url());
+  assert.ok(first.isCurrent());
+  assert.ok(restored.clear());
+  assert.equal(first.isCurrent(),false);
+  assert.equal(first.save(file),undefined);
+  assert.equal(open(original).restore(url()).activity,undefined);
+  assert.equal(open().restore(url()).activity,undefined);
+  assert.deepEqual([...device.data],[["fit-lang","cs"]]);
+  open().save({...file,source:"Apple Health"});
+  assert.equal(first.save(file,false),undefined);
+  first.clear();
+  assert.equal(open().restore(url()).activity?.source,"Apple Health");
+});
+
+test("Google-only stays tab-scoped; recovery persists the combined snapshot without carrying it into another account", () => {
+  const {device,open} = browser();
+  const session = open();
+  const march = {date:"2026-03-15",steps:7};
+  assert.equal(session.save({...account,days:[march]}),"tab");
+  assert.equal(device.data.size,0);
+  const days = mergeFitDays([march],file.days,march.date)!;
+  const merged: Account = {...account,source:"Google Health + Takeout",days};
+  assert.equal(session.save(merged),"saved");
+  const entry = open().restore(url());
+  assert.deepEqual(entry.activity,{source:merged.source,days:[...file.days,march]});
+  assert.ok(coverageGap(entry.activity!.source,days,march.date));
+  assert.equal(mergeFitDays(days,file.days,march.date),undefined);
+  session.beginGoogle("overview");
+  assert.equal(session.restore(url("#error=permission")).activity,undefined);
+  assert.deepEqual(open().restore(url()).activity,entry.activity);
+  session.beginGoogle("overview");
+  assert.equal(session.restore(url("#connected")).activity,undefined);
+  const next = [{date,steps:123}];
+  assert.equal(session.save({...account,days:next}),"tab");
+  assert.deepEqual(session.restore(url()).activity,{source:account.source,days:next});
+  assert.equal(open().restore(url()).activity,undefined);
+  assert.equal(session.save(merged,false),"tab");
+  assert.deepEqual(session.restore(url()).activity,entry.activity);
+  assert.equal(open().restore(url()).activity,undefined);
+});
+
+test("rejected replacements leave valid imports alone, corrupt and non-file durable snapshots are discarded", () => {
+  const {device,open} = browser();
+  const session = open();
+  session.save(file);
+  for (const invalid of [{...file,days:[]},{...file,days:[{date,steps:-1}]},{...file,source:"Demo"}, {...file,source:"Local"}]) {
+    assert.equal(session.save(invalid as Account),undefined);
+    assert.deepEqual(open().restore(url()).activity?.days,file.days);
+  }
+  for (const raw of ["{","null",JSON.stringify(account),JSON.stringify({...file,source:"Demo"}),
+    JSON.stringify({...file,days:[{date,steps:1,workouts:[{date,type:"Run",minutes:null}]}]})]) {
+    device.data.set(savedActivityKey,raw);
+    assert.equal(open().restore(url()).activity,undefined);
+    assert.equal(device.data.has(savedActivityKey),false);
+  }
+});
+
+test("blocked stores are independent, and quota failures fall back without reviving stale records", () => {
+  const {device,open} = browser();
+  const blocked = () => { throw new Error("blocked"); };
+  const tab = tabStorage();
+  const privateTab = createActivitySession(() => tab.store,blocked);
+  assert.equal(privateTab.save(file),"fallback");
+  assert.deepEqual(privateTab.restore(url()).activity?.days,file.days);
+  const noSession = createActivitySession(blocked,() => device.store);
+  assert.equal(noSession.save(file),"saved");
+  assert.deepEqual(noSession.restore(url()).activity?.days,file.days);
+  device.store.setItem = blocked;
+  const replacement = [{date,steps:812}];
+  assert.equal(open(tab).save({...file,days:replacement}),"fallback");
+  assert.equal(open().restore(url()).activity,undefined);
+  assert.deepEqual(open(tab).restore(url()).activity?.days,replacement);
+  tab.store.setItem = blocked;
+  assert.equal(open(tab).save(file),"memory");
+  assert.equal(open(tab).restore(url()).activity,undefined);
+  assert.equal(createActivitySession(blocked,blocked).save(file),"memory");
+});
+
+test("failed removal is reported when forgetting or opting out of a saved import", () => {
+  const {device,open} = browser();
+  const session = open();
+  session.save(file);
+  device.store.removeItem = () => { throw new Error("read-only"); };
+  assert.equal(session.clear(),false);
+  assert.ok(session.restore(url()).remembered);
+  assert.equal(session.save({...file,source:"Apple Health"},false),"tab");
+  assert.ok(session.removalFailed);
+  assert.equal(session.clear(),false);
 });

@@ -80,15 +80,13 @@ html:not(:lang(en)) .hero h1 {font-size:clamp(42px,5.4vw,78px);overflow-wrap:any
 .invitation {margin-top:25px;padding:18px 24px;border-radius:16px;background:#eaf3ff;gap:10px}
 #features {padding:32px 0 55px;border-top:1px solid var(--line)}
 .landing h2,.sheet h2,.fw-tools h2 {font-size:clamp(27px,2.4vw,34px);letter-spacing:-.04em;font-weight:660}
-.features {display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-top:24px}
-.features button {
-  text-align:start;position:relative;background:#f6f9fe;border:1px solid #eaf0f9;
-  padding:22px 23px 25px;border-radius:22px;transition:transform .2s,background .2s;
+.features {display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin:24px 0 0;padding:0;list-style:none}
+.features li {
+  background:#f6f9fe;border:1px solid #eaf0f9;border-radius:22px;
+  padding:22px 23px 25px;overflow-wrap:anywhere;
 }
-.features button:hover {transform:translateY(-4px);background:#eef4fd}
-.features button>svg {position:absolute;top:30px;right:23px;color:#637793;transform:rotate(-40deg)}
-.features strong {display:block;font-size:20px;font-weight:630;letter-spacing:-.03em;margin:18px 0 8px}
-.features span,#faq p {line-height:1.5;color:var(--muted)}
+.features h3 {font-size:20px;font-weight:630;letter-spacing:-.03em;margin:18px 0 8px}
+.features p,#faq p {line-height:1.5;color:var(--muted)}
 #faq {max-width:800px;padding:40px 0 90px;margin:auto}
 #faq h2 {margin-bottom:20px}
 #faq details {border-bottom:1px solid var(--line)}
@@ -107,6 +105,14 @@ dialog::backdrop {background:#10244888;backdrop-filter:blur(7px)}
 .sheet b {color:var(--ink)}
 .sheet a:not(.action) {color:#135ebf}
 .sheet .notice {background:#fff4dc;border-radius:14px;padding:15px}
+.remember-activity {grid-column:1/-1;padding:14px;background:#f1f6ff;border-radius:14px;overflow-wrap:anywhere}
+.remember-activity label {display:flex;align-items:start;gap:9px;cursor:pointer;line-height:1.4;font-weight:560}
+.remember-activity input {flex:none;width:18px;height:18px;margin:2px 0;accent-color:var(--blue)}
+.remember-activity small {margin-top:7px}
+.storage-status {padding-top:10px;font-size:14px;line-height:1.5;text-align:right;color:var(--muted);overflow-wrap:anywhere}
+.storage-status button {color:#135ebf;text-decoration:underline;text-underline-offset:3px;padding:5px 0;margin-left:10px}
+.storage-status[role=alert] {color:#8a4706}
+.storage-status + .dash {padding-top:10px}
 .sheet section:has(.privacy-content) {overflow-wrap:anywhere;gap:14px}
 .sheet section:has(.privacy-content) :is(h2,.fw-close) {grid-area:1/1}
 .sheet section:has(.privacy-content) .fw-close {position:sticky;right:0;top:12px;justify-self:end}
@@ -296,14 +302,14 @@ dialog::backdrop {background:#10244888;backdrop-filter:blur(7px)}
   .cta {margin-top:23px}
   .athlete {width:min(96%,450px)}
   .features {gap:12px}
-  .features button {padding:16px;display:flex;flex-direction:column;align-items:flex-start}
-  .features button>svg {top:23px;right:16px}
-  .features strong {font-size:18px}
-  .features span {font-size:14px}
+  .features li {padding:16px}
+  .features h3 {font-size:18px}
+  .features p {font-size:14px}
   .utilities {gap:13px}
   .topbar .action {min-height:37px;padding:8px 13px;font-size:14px}
   .topbar .action span,.lang span,.lang svg:last-of-type {display:none}
   .dash-nav {align-items:center;flex-direction:column-reverse;margin-bottom:25px;gap:10px}
+  .storage-status {text-align:center}
   .fit-recover {margin:-18px auto 14px}
   .source-menu [role=menu] {right:50%;transform:translateX(50%)}
   .dash-nav nav,.period-switch {width:100%;justify-content:space-between}

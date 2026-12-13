@@ -1,16 +1,30 @@
 import { LogOut } from "lucide-react";
+import type { Retention } from "../lib/activity-session";
 import { recoveryCopy } from "../lib/recovery-copy";
 import { privacyCopy } from "./privacy-copy";
 
-export default function Privacy({ locale, onClear }: { locale: string; onClear?: () => void }) {
+export default function Privacy({ locale, onClear, retention, onRemember, combined }: {
+  locale: string;
+  onClear?: () => void;
+  retention?: Retention;
+  onRemember?: () => void;
+  combined?: boolean;
+}) {
   const t = privacyCopy(locale);
   const guide = recoveryCopy(locale);
   return <div className="privacy-content">
     {onClear ? <>
+      {retention && <p role="status"><b>{t.status[retention]}</b></p>}
       <p id="clear-info">{t.loaded}</p>
       <button type="button" className="action secondary" aria-describedby="clear-info" onClick={onClear}>
         <LogOut aria-hidden="true"/>{t.clear}
       </button>
+      {onRemember && <>
+        <p id="remember-info">{t.saved}</p>
+        <button type="button" className="action" aria-describedby="remember-info" onClick={onRemember}>
+          {combined ? t.combined : t.remember}
+        </button>
+      </>}
     </> : <p>{t.visitor}</p>}
     <details>
       <summary>{t.tab}</summary>

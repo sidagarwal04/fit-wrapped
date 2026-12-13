@@ -26,7 +26,7 @@ export const ko: Copy = {
   step1: "Google Health를 연결하거나 활동 파일을 가져오세요.", step2: "한 주, 한 달, 한 해 중 하나를 선택하세요.",
   step3: "내 기록을 돌아보고 카드를 꾸미거나 친구에게 도전해 보세요.", joined: "챌린지 초대가 도착했어요. 참여하려면 계정을 연결하거나 활동 기록을 가져오세요.",
   googleInfo: "올해 1월 1일부터 오늘까지의 걸음 수, 거리, 활동 시간, 에너지 소모량, 운동 기록에 대한 읽기 전용 권한을 요청해요. 활동 기록은 서버에 저장하지 않아요.",
-  sessionInfo: "새로고침해도 기록을 볼 수 있도록 이 탭에 활동 사본을 임시 저장해요. 가져온 후에는 페이지 하단의 ‘개인정보 처리방침’에서 사본을 지울 수 있어요.",
+  sessionInfo: "공용 기기라면 체크를 해제해 이 탭에서만 사용하세요. 가져오기에 성공하면 저장된 사본이 교체돼요. 개인정보 처리방침에서 지울 수 있어요.",
   healthRequired: "이미 Google Fit을 사용하고 있어도 Fit Wrapped에서 활동 기록을 자동으로 가져오려면 Google Health 프로필이 필요해요.",
   checkingHealth: "Google Health에 연결하는 중…",
   unlinkedTitle: "Google Health 설정하기",

@@ -4,6 +4,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { strToU8, zipSync } from "fflate";
 import FitRecovery from "../app/FitRecovery";
+import { privacyCopy } from "../app/privacy-copy";
 import { copy, languages } from "../lib/copy";
 import { faq } from "../lib/faq";
 import { coverageGap, mergeFitDays } from "../lib/fit-recovery";
@@ -121,7 +122,7 @@ test("all guide translations show the real date, count, standard Takeout link, l
   for (const locale of Object.keys(languages)) {
     const guide = recoveryCopy(locale);
     const html = renderToStaticMarkup(createElement(FitRecovery, {
-      days: partial, gap, locale, onMerge() {}, onContinue() {},
+      days: partial, gap, locale, remember: true, onRemember() {}, onMerge() {}, onContinue() {},
     }));
     const date = new Date(gap.first).toLocaleDateString(locale, { month: "long", day: "numeric", timeZone: "UTC" });
     for (const text of [date, guide.create, guide.export, guide.importZip, guide.continue("83"), guide.policy, copy(locale).local]) {
@@ -130,6 +131,8 @@ test("all guide translations show the real date, count, standard Takeout link, l
     assert.ok(faq(locale).gaps[1].includes(guide.title), locale);
     if (locale !== "en") assert.notEqual(guide, recoveryCopy("en"));
     assert.match(html, /href="https:\/\/takeout\.google\.com\/" target="_blank" rel="noopener noreferrer"/);
+    assert.match(html, /type="checkbox".*checked="".*Google Health.*Takeout.*type="file"/);
+    assert.ok(html.includes(privacyCopy(locale).combined) && html.includes(copy(locale).sessionInfo), locale);
     assert.match(html, /<input[^>]*type="file"[^>]*accept="\.zip"/);
     assert.doesNotMatch(html, /\{date\}|\/api\/google|<form/);
     if (locale === "en") assert.match(html, /September 22.*Continue with 83 recorded days/);

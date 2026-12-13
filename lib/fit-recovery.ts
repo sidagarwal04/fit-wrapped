@@ -14,7 +14,7 @@ function yearToDate(date: string, today: string) {
 export type CoverageGap = { first: string; count: number; kind: "start" | "between" };
 
 export function coverageGap(source: Source, days: Day[], today = localToday()): CoverageGap | undefined {
-  if (source !== "Google Health") return;
+  if (source !== "Google Health" && source !== "Google Health + Takeout") return;
   // Even a zero-step or workout-only record counts. Don't infer a gap from
   // inactivity after the last record, partial months or days yet to come.
   const dates = new Set(days.map(day => day.date).filter(date => yearToDate(date, today)));
