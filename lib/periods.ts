@@ -1,4 +1,4 @@
-import { DAY, iso, type Day, type Recap } from "./recap";
+import { DAY, iso, weekdayIndex, weekdayName, weekStart, type Day, type Recap } from "./recap";
 import { type Copy } from "./copy";
 import type { StoryCard } from "./artwork";
 import type { Scene } from "./story-scenes";
@@ -16,7 +16,7 @@ export function periods(days: Day[], unit: Unit, locale: string, t: Copy) {
     const d = new Date(date);
     const y = d.getUTCFullYear();
     const m = d.getUTCMonth();
-    const from = unit === "week" ? iso(+d - ((d.getUTCDay() + 6) % 7) * DAY)
+    const from = unit === "week" ? iso(weekStart(d))
       : unit === "month" ? `${date.slice(0,7)}-01` : `${y}-01-01`;
     if (ranges.has(from)) continue;
     const to = unit === "week" ? iso(Date.parse(from) + 6 * DAY)
@@ -38,9 +38,17 @@ export function buckets(data: Recap, unit: Unit, locale: string) {
     const key = day.date.slice(0,mode);
     groups.set(key, (groups.get(key) ?? 0) + day.steps);
   }
+  if (unit === "week" && groups.size) {
+    // Keep missing days in their calendar slots without reporting zero steps.
+    const monday = weekStart(new Date(data.days[0].date));
+    return Array.from({ length: 7 }, (_, i) => ({
+      label: weekdayName(i, locale, "short"),
+      steps: groups.get(iso(monday + i * DAY)),
+    }));
+  }
   return [...groups].map(([key,steps]) => ({
     label: mode === 4 ? key : dateText(mode === 7 ? key + "-01" : key, locale,
-      mode === 7 ? { month:"short" } : unit === "week" ? { weekday:"short" } : {day:"numeric"}),
+      mode === 7 ? { month:"short" } : {day:"numeric"}),
     steps,
   }));
 }
@@ -78,7 +86,7 @@ export function highlights(d: Recap, title: string, locale: string, t: Copy) {
     if (d.peakMonth && d.days[0].date.slice(0,7) !== d.days.at(-1)!.date.slice(0,7)) {
       const {key, steps} = d.peakMonth;
       const first = new Date(`${key}-01`);
-      const offset = first.getUTCDay();
+      const offset = weekdayIndex(first);
       const length = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth()+1, 0)).getUTCDate();
       const daily = Array<number | null>(length).fill(null);
       for (const day of d.days) {
@@ -89,10 +97,8 @@ export function highlights(d: Recap, title: string, locale: string, t: Copy) {
         subtitle:`${n(steps)} ${t.steps}`,stats:[]});
     }
     if (d.tracked >= 7) {
-      const dayName = (i:number, weekday:"long"|"narrow") =>
-        new Date(Date.UTC(2026,0,4+i)).toLocaleDateString(locale,{weekday,timeZone:"UTC"});
-      const scene: Scene = {kind:"weekday",means:d.means,top:d.topDay,labels:d.means.map((_,i)=>dayName(i,"narrow"))};
-      cards.push({scene,eyebrow:t.daily,title:dayName(d.topDay,"long"),subtitle:`${n(d.means[d.topDay])} ${t.steps}`,
+      const scene: Scene = {kind:"weekday",means:d.means,top:d.topDay,labels:d.means.map((_,i)=>weekdayName(i,locale,"narrow"))};
+      cards.push({scene,eyebrow:t.daily,title:weekdayName(d.topDay,locale,"long"),subtitle:`${n(d.means[d.topDay])} ${t.steps}`,
         stats:[{label:title,value:n(d.average)}]});
     }
     cards.push({scene:{kind:"streak"},eyebrow:title,title:metrics[4].value!,subtitle:t.streak,

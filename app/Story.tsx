@@ -1,38 +1,45 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactElement } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState, type ReactElement } from "react";
 import { ChevronLeft, ChevronRight, Download, Film, Palette, Pause, Play, RotateCcw, Volume2, VolumeX, X } from "lucide-react";
-import { drawStoryFrame, saveImage, saveVideo, storyContext, storyLabel, type ArtCard } from "../lib/artwork";
+import { drawStoryFrame, saveImage, saveVideo, storyContext, storyLabel, type Design, type StoryCard, type MatchupCard } from "../lib/artwork";
 import type { Copy } from "../lib/copy";
+import { storyDeck } from "../lib/story-invite";
+import { createStoryMusic, slideDurationMs } from "../lib/story-music";
 import Studio from "./Studio";
 
-function Music({ running }: { running:boolean }) {
-  const [audio,setAudio] = useState<AudioContext>();
-  useEffect(() => () => { void audio?.close(); },[audio]);
+function Music({ running }: { running: boolean }) {
+  const [audio, setAudio] = useState<ReturnType<typeof createStoryMusic>>();
+  const [enabled, setEnabled] = useState(false);
+  const [unavailable, setUnavailable] = useState(false);
+  useEffect(() => () => audio?.close(), [audio]);
   useEffect(() => {
-    if (!audio || !running) return;
-    const notes = [60,67,72,76,74,67,64,60,57,64,69,72,71,64,60,57,53,60,65,69,72,69,65,60,55,62,67,71,74,71,67,62];
-    let i = 0;
-    const interval = setInterval(() => {
-      if (document.hidden) return;
-      const osc = audio.createOscillator(), gain = audio.createGain(), now = audio.currentTime;
-      osc.type = "triangle";
-      osc.frequency.value = 440 * 2 ** ((notes[i++ % notes.length] - 69) / 12);
-      gain.gain.setValueAtTime(.055, now);
-      gain.gain.exponentialRampToValueAtTime(.0001, now + .4);
-      osc.connect(gain).connect(audio.destination);
-      osc.start(); osc.stop(now + .4);
-    }, 235);
-    return () => clearInterval(interval);
-  },[audio,running]);
-  return <button aria-label="Music" aria-pressed={!!audio} onClick={() => setAudio(audio ? undefined : new AudioContext())}>
-    {audio ? <Volume2 size={19}/> : <VolumeX size={19}/>}
+    if (!audio) return;
+    const sync = () => audio.setPlaying(enabled && running && !document.hidden);
+    sync();
+    document.addEventListener("visibilitychange", sync);
+    return () => document.removeEventListener("visibilitychange", sync);
+  }, [audio, enabled, running]);
+  function toggle() {
+    try {
+      if (!audio) setAudio(createStoryMusic());
+      setEnabled(!enabled);
+    } catch {
+      setUnavailable(true);
+    }
+  }
+  return <button aria-label="Music" aria-pressed={enabled} disabled={unavailable} onClick={toggle}>
+    {enabled ? <Volume2 size={19}/> : <VolumeX size={19}/>}
   </button>;
 }
 
-export default function Story({ cards, t, close, demoActions }: {
-  cards: ArtCard[]; t: Copy; close: () => void; demoActions?: ReactElement;
-}) {
+type StoryProps = { t: Copy; close: () => void } & (
+  | { cards: StoryCard[]; demoActions?: never; applyDesign: (design?: Design) => void }
+  | { cards: StoryCard[]; demoActions: ReactElement; applyDesign?: never }
+  | { cards: MatchupCard[]; demoActions?: never; applyDesign?: never }
+);
+
+export default function Story({ cards: source, t, close, demoActions, applyDesign }: StoryProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const meter = useRef<HTMLElement>(null);
@@ -41,12 +48,22 @@ export default function Story({ cards, t, close, demoActions }: {
   const recording = useRef<AbortController | null>(null);
   const [index, setIndex] = useState(0);
   const [playing, setPlaying] = useState(false);
+  const [speed, setSpeed] = useState(1);
+  const [finished, setFinished] = useState(false);
   const [studio, setStudio] = useState(false);
   const [progress, setProgress] = useState<number>();
   const [error, setError] = useState("");
+  const locale = typeof document === "undefined" ? "en" : document.documentElement.lang || "en";
+  const cards = useMemo(() => storyDeck(source, locale), [source, locale]);
   const card = cards[index];
+  const invitation = card.scene.kind === "invite";
   const last = index === cards.length - 1;
   const running = playing && !studio;
+  const speedText = `${speed.toLocaleString(locale)}×`;
+  // Scale only new time; dragging the slider must not restart the animation loop.
+  const advance = useEffectEvent((deltaMs: number) => {
+    elapsed.current += deltaMs * speed;
+  });
   function move(offset: number) {
     setIndex(i => Math.max(0, Math.min(cards.length - 1, i + offset)));
   }
@@ -58,27 +75,27 @@ export default function Story({ cards, t, close, demoActions }: {
   }, []);
   useEffect(() => {
     elapsed.current = 0;
+    setFinished(false);
   }, [card]);
   useEffect(() => {
     const c = storyContext(canvas.current!);
     if (!c) return setError("Canvas is unavailable in this browser.");
-    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const duration = 6000;
+    const reduced = card.scene.kind === "invite" || matchMedia("(prefers-reduced-motion: reduce)").matches;
     let frame = 0, previous = 0;
     const paint = () => {
-      const fraction = Math.min(1, elapsed.current / duration);
+      const fraction = Math.min(1, elapsed.current / slideDurationMs);
       // A slide opened while paused should display its complete artwork.
       if (!reduced || !previous) drawStoryFrame(c, card, reduced || (!running && !fraction) ? 1 : fraction);
-      if (meter.current) meter.current.style.transform = `scaleX(${last && !running ? 1 : fraction})`;
+      if (meter.current) meter.current.style.transform = `scaleX(${fraction})`;
     };
     function tick(now: number) {
       if (!previous || document.hidden) previous = now;
       if (now - previous >= 1000/30) {
-        elapsed.current += Math.min(now - previous, 100);
+        advance(Math.min(now - previous, 100));
         previous = now;
         paint();
-        if (elapsed.current >= duration) {
-          if (last) setPlaying(false);
+        if (elapsed.current >= slideDurationMs) {
+          if (last) { setPlaying(false); setFinished(true); }
           else setIndex(index+1);
           return;
         }
@@ -97,7 +114,7 @@ export default function Story({ cards, t, close, demoActions }: {
     setProgress(0);
     setError("");
     try {
-      await saveVideo(cards,controller.signal, p => setProgress(Math.floor(100*p)));
+      await saveVideo(cards,controller.signal, p => setProgress(Math.floor(100*p)), speed);
     } catch (error) {
       if (!controller.signal.aborted && error instanceof Error) setError(error.message);
     } finally {
@@ -118,6 +135,7 @@ export default function Story({ cards, t, close, demoActions }: {
           if (Math.abs(diff) > 40) move(-Math.sign(diff));
         }}>
         <canvas key={index} ref={canvas} width={720} height={1280} role="img"
+          style={invitation ? { animation: "none" } : undefined}
           onContextMenu={demoActions ? e => e.preventDefault() : undefined}
           aria-label={storyLabel(card)} />
         <div className="fw-meter">{cards.map((_,i) =>
@@ -131,20 +149,31 @@ export default function Story({ cards, t, close, demoActions }: {
         <h2>{demoActions ? t.sample : t.stories}</h2>
         <div className="fw-controls">
           <button disabled={!index} aria-label={t.previous} onClick={() => move(-1)}><ChevronLeft/></button>
-          {last && !playing ? <button aria-label={t.replay} onClick={() => { elapsed.current = 0; setIndex(0); setPlaying(true); }}><RotateCcw/></button> :
+          {last && finished ? <button aria-label={t.replay} onClick={() => { elapsed.current = 0; setFinished(false); setIndex(0); setPlaying(true); }}><RotateCcw/></button> :
             <button aria-label={playing ? t.pause : t.resume} onClick={() => setPlaying(!playing)}>{playing ? <Pause/> : <Play/>}</button>}
           <button disabled={last} aria-label={t.next} onClick={() => move(1)}><ChevronRight/></button>
           <Music running={running}/>
         </div>
+        <div className="fw-speed" onKeyDown={e => {
+          if (e.key === "ArrowLeft" || e.key === "ArrowRight") e.stopPropagation();
+        }}>
+          <label>{t.speed}
+            <input type="range" min={0.5} max={2} step={0.1} value={speed} aria-valuetext={speedText}
+              disabled={progress != null} onChange={e => setSpeed(e.currentTarget.valueAsNumber)}/>
+          </label>
+          <button aria-label={t.resetSpeed} title={t.resetSpeed} disabled={progress != null} onClick={() => setSpeed(1)}>
+            {speedText}<RotateCcw size={14} aria-hidden="true"/>
+          </button>
+        </div>
         {demoActions ? <div className="fw-demo-actions">{demoActions}</div> : <div className="fw-exports">
-          <button className="action primary" disabled={progress != null} onClick={() => {setPlaying(false); setStudio(true);}}><Palette/>{t.design}</button>
-          <button className="action" onClick={() => {setPlaying(false); void saveImage(card).catch(e => setError(e.message));}}><Download/>{t.image}</button>
+          {!invitation && <button className="action primary" disabled={progress != null} onClick={() => {setPlaying(false); setStudio(true);}}><Palette/>{t.design}</button>}
+          <button className={invitation ? "action primary" : "action"} onClick={() => {setPlaying(false); void saveImage(card).catch(e => setError(e.message));}}><Download/>{t.image}</button>
           {progress == null ? <button className="action" onClick={record}><Film/>{t.video}</button> :
             <button className="action" onClick={() => recording.current?.abort()}>{t.cancel} {progress}%</button>}
         </div>}
         {error && <p role="alert">{error}</p>}
       </div>
     </dialog>
-    {!demoActions && studio && <Studio card={card} storyLabel={t.stories} close={() => setStudio(false)}/>}
+    {!demoActions && studio && <Studio card={card} storyLabel={t.stories} applyDesign={applyDesign} close={() => setStudio(false)}/>}
   </>;
 }

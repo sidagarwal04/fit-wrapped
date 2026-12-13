@@ -71,10 +71,10 @@ export function workoutDistanceFormatter(locale: string) {
   return (meters: number) => meters > 0 && meters < 1 ? `<${km(0.001)}` : km(meters / 1000);
 }
 
-export function workoutTrend(days: Day[], workouts: Workout[]) {
+export function workoutTrend(days: Day[], workouts: Workout[], week?: { from: string; to: string }) {
   if (!days.length) return [];
-  const start = new Date(days[0].date);
-  const end = new Date(days[days.length - 1].date);
+  const start = new Date(week?.from ?? days[0].date);
+  const end = new Date(week?.to ?? days[days.length - 1].date);
   const months = (end.getUTCFullYear() - start.getUTCFullYear()) * 12 + end.getUTCMonth() - start.getUTCMonth();
   const unit = end.getTime() - start.getTime() < 31 * DAY ? "day" : months < 36 ? "month" : "year";
   const keyLength = { day: 10, month: 7, year: 4 }[unit];

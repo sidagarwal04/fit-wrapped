@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Check, CircleGauge, Download, ImagePlus, LockKeyhole, ReceiptText, Share2, Sparkles, Ticket, X } from "lucide-react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { Check, CircleGauge, Download, ImagePlus, Layers, ReceiptText, RotateCcw, Share2, Sparkles, Ticket, X } from "lucide-react";
 import { downloadFile, palette, renderImage, storyLabel as describeCard, type ArtCard, type Design } from "../lib/artwork";
 import { studioLabels } from "./studioLabels";
 import styles from "./studio.module.css";
@@ -14,22 +14,23 @@ const layouts = [
 
 type Preview = { card: ArtCard; design: Design; file: File; shareable: boolean };
 
-export default function Studio({ card, storyLabel, close }: { card: ArtCard; storyLabel?: string; close: () => void }) {
+export default function Studio({ card, storyLabel, applyDesign, close }: {
+  card: ArtCard; storyLabel?: string; applyDesign?: (design?: Design) => void; close: () => void;
+}) {
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   const [labels, setLabels] = useState(() => studioLabels("en"));
-  const [design, setDesign] = useState<Design>({ layout: storyLabel ? "Story" : "Poster", tone: palette[0] });
-  const [hidden, setHidden] = useState<number[]>([]);
+  const [design, setDesign] = useState<Design>(card.design ?? { layout: storyLabel ? "Story" : "Poster", tone: palette[0] });
   const [preview, setPreview] = useState<Preview>();
   const [message, setMessage] = useState("");
   const [loadingPhoto, setLoadingPhoto] = useState(false);
   const [sharing, setSharing] = useState(false);
-  const visible = useMemo(() => ({
-    ...card, stats: card.stats.filter((_, i) => !hidden.includes(i)),
-  }), [card, hidden]);
-  const ready = preview?.card === visible && preview.design === design && !loadingPhoto && !sharing;
+  const ready = preview?.card === card && preview.design === design && !loadingPhoto && !sharing;
+  const original = design.layout === "Story";
+  const restore = card.design && (original || (design.layout === card.design.layout &&
+    design.tone === card.design.tone && design.photo === card.design.photo));
 
   useLayoutEffect(() => {
     setLabels(studioLabels(document.documentElement.lang));
@@ -48,18 +49,18 @@ export default function Studio({ card, storyLabel, close }: { card: ArtCard; sto
     let current = true;
     const output = document.createElement("canvas");
     setMessage("");
-    renderImage(output, visible, design).then(file => {
+    renderImage(output, card, design).then(file => {
       if (!current) return;
       const c = canvas.current?.getContext("2d");
       if (!c) throw new Error("Can’t display the preview in this browser.");
       c.drawImage(output, 0, 0);
       const shareable = typeof navigator.share === "function" && !!navigator.canShare?.({ files: [file] });
-      setPreview({ card: visible, design, file, shareable });
+      setPreview({ card, design, file, shareable });
     }).catch(() => {
       if (current) setMessage("Couldn’t make the image. Try another photo or layout.");
     });
     return () => { current = false; };
-  }, [visible, design]);
+  }, [card, design]);
 
   async function addPhoto(file: File) {
     if (!/^image\/(png|jpeg|webp|avif|heic|heif)$/i.test(file.type)) {
@@ -122,7 +123,7 @@ export default function Studio({ card, storyLabel, close }: { card: ArtCard; sto
         </div>
         <div className={styles.stage}>
           <canvas ref={canvas} width={1080} height={1920} role="img"
-            aria-label={`${labels.preview}: ${describeCard(visible)}`} />
+            aria-label={`${labels.preview}: ${describeCard(card)}`} />
         </div>
         <div className={styles.controls}>
           <fieldset>
@@ -131,7 +132,7 @@ export default function Studio({ card, storyLabel, close }: { card: ArtCard; sto
               {storyLabel && <label style={{ gridColumn: "1 / -1" }}>
                 <input type="radio" name={`${id}-layout`} checked={design.layout === "Story"}
                   onChange={() => setDesign(previous => ({ ...previous, layout: "Story" }))} />
-                <span style={{ flexDirection: "row", height: 48 }}><Sparkles size={20}/>{storyLabel}</span>
+                <span style={{ flexDirection: "row", minHeight: 48 }}><Sparkles size={20}/>{storyLabel}</span>
               </label>}
               {layouts.map(({ name, Icon }, i) => (
                 <label key={name}>
@@ -142,7 +143,7 @@ export default function Studio({ card, storyLabel, close }: { card: ArtCard; sto
               ))}
             </div>
           </fieldset>
-          {design.layout !== "Story" && <>
+          {!original && <>
           <fieldset>
             <legend>{labels.color}</legend>
             <div className={styles.colors}>
@@ -175,22 +176,17 @@ export default function Studio({ card, storyLabel, close }: { card: ArtCard; sto
             </button>}
           </div>
           </>}
-          {card.stats.length > 0 && (
-            <fieldset>
-              <legend>{labels.stats}</legend>
-              <div className={styles.stats}>
-                {card.stats.map((stat, i) => (
-                  <label key={i}>
-                    <input type="checkbox" checked={!hidden.includes(i)}
-                      onChange={() => setHidden(items => items.includes(i) ? items.filter(j => j !== i) : [...items, i])} />
-                    <span><Check size={15} aria-hidden="true" />{stat.label}</span>
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-          )}
         </div>
         <div className={styles.export}>
+          {applyDesign && <button type="button" className={styles.apply}
+            disabled={!ready || (original && !card.design)}
+            onClick={() => {
+              applyDesign(restore ? undefined : design);
+              close();
+            }}>
+            {restore ? <><RotateCcw size={18} aria-hidden="true" /> {labels.restore}</> :
+              <><Layers size={18} aria-hidden="true" /> {labels.apply}</>}
+          </button>}
           <div className={styles.actions}>
             <button type="button" disabled={!ready} onClick={download}>
               <Download size={18} aria-hidden="true" /> {labels.download}
@@ -199,7 +195,7 @@ export default function Studio({ card, storyLabel, close }: { card: ArtCard; sto
               <Share2 size={18} aria-hidden="true" /> {labels.share}
             </button>}
           </div>
-          <p role="status">{message || <><LockKeyhole size={13} aria-hidden="true" /> {labels.local} · 1080 × 1920</>}</p>
+          <p role="status">{message}</p>
         </div>
       </div>
     </dialog>

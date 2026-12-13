@@ -1,10 +1,21 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { studioLabels } from "../app/studioLabels";
 import { storyLabel } from "../lib/artwork";
 import { copy, languages } from "../lib/copy";
 import { highlights } from "../lib/periods";
 import { displayName, limitName, nameLabels, personalizeCards } from "../lib/personalization";
 import { summarize } from "../lib/recap";
+
+test("Studio wrap actions are translated for every supported language", () => {
+  for (const locale of Object.keys(languages)) {
+    const labels = studioLabels(locale);
+    for (const action of ["apply", "restore"] as const) {
+      assert.ok(labels[action]);
+      if (locale !== "en") assert.notEqual(labels[action], studioLabels("en")[action], locale);
+    }
+  }
+});
 
 test("display names keep Unicode graphemes, normalize whitespace and ignore invisible input", () => {
   assert.equal(displayName("  Zoë\t  李  \u202e"), "Zoë 李");

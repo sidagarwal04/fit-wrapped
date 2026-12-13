@@ -3,6 +3,14 @@ export const DAY = 86_400_000;
 export const start = Date.UTC(YEAR, 0, 1);
 export const end = Date.UTC(YEAR + 1, 0, 1);
 export const iso = (time: number) => new Date(time).toISOString().slice(0, 10);
+// Activity dates are local YYYY-MM-DD keys. Use UTC arithmetic to keep those
+// calendar dates unchanged across time zones and daylight saving transitions.
+export const weekdayIndex = (date: Date) => (date.getUTCDay() + 6) % 7; // Monday = 0
+export const weekStart = (date: Date) => date.getTime() - weekdayIndex(date) * DAY;
+export function weekdayName(index: number, locale: string, weekday: "long" | "short" | "narrow") {
+  const monday = Date.UTC(1970, 0, 5);
+  return new Date(monday + index * DAY).toLocaleDateString(locale, { weekday, timeZone: "UTC" });
+}
 export const number = (n: number) => Math.round(n).toLocaleString("en-US");
 export type Workout = {
   date: string; type: string; minutes: number;
@@ -36,7 +44,7 @@ export function summarize(input: Day[], range = { from: iso(start), to: iso(end 
   let best = days[0];
   days.forEach((day, i) => {
     const date = new Date(day.date);
-    const weekday = date.getUTCDay();
+    const weekday = weekdayIndex(date);
     if (!day.missingSteps) {
       total += day.steps;
       months[date.getUTCMonth()] += day.steps;
@@ -73,15 +81,15 @@ export function summarize(input: Day[], range = { from: iso(start), to: iso(end 
   const average = tracked ? Math.round(total / tracked) : 0;
   const means = weekdays.map((sum, i) => Math.round(sum / (counts[i] || 1)));
   const topDay = means.indexOf(Math.max(...means));
-  const weekday = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][topDay];
+  const weekday = weekdayName(topDay, "en-US", "long");
   const topMonth = months.indexOf(Math.max(...months));
   const month = dateLabel(iso(Date.UTC(YEAR, topMonth)), { month: "long" });
   // The illustrated calendar can show the first tied month; a winner needs a comparison.
   const [peak, runnerUp] = [...calendarMonths].sort((a,b) => b[1] - a[1]);
   const peakMonth = peak ? { key:peak[0], steps:peak[1], uniqueBest:!!runnerUp && peak[1] > runnerUp[1] } : undefined;
-  const weekend = counts[0] + counts[6];
+  const weekend = counts[5] + counts[6];
   const personality = longest >= 14 ? "Streak Machine"
-    : weekend && weekend < tracked && (weekdays[0] + weekdays[6]) / weekend > average * 1.25
+    : weekend && weekend < tracked && (weekdays[5] + weekdays[6]) / weekend > average * 1.25
       ? "Weekend Warrior" : average >= 10000 ? "Distance Hero"
       : average && best.steps >= average * 3 ? "Burst Runner" : "Steady Strider";
   const activities = new Map<string, number>();

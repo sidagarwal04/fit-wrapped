@@ -5,12 +5,14 @@ import dynamic from "next/dynamic";
 import { ArrowRight, ChevronDown, CirclePlay, Dumbbell, Earth, FileUp, LoaderCircle, LogOut, Menu, Play, Plus, ShieldCheck, Sparkles, Trophy, Upload, Users, X } from "lucide-react";
 import { demoDays, summarize, YEAR, type Day } from "../lib/recap";
 import { highlights } from "../lib/periods";
-import type { ArtCard } from "../lib/artwork";
+import type { StoryCard } from "../lib/artwork";
 import { copy, languages } from "../lib/copy";
+import { faq } from "../lib/faq";
 import { activitySession } from "../lib/activity-session";
 import { Athlete, Brand, Google } from "./Brand";
 import Dashboard, { type Account, type Tab } from "./Dashboard";
 import GoogleConnection from "./GoogleConnection";
+import Privacy from "./Privacy";
 
 const Story = dynamic(() => import("./Story"));
 type Panel = "import" | "google" | "connecting" | "unlinked" | "loading" | "error" | "privacy" | "terms" | "how" | "data";
@@ -26,7 +28,8 @@ const errors: Record<string,string> = {
 
 export default function Home({ configured }: { configured:boolean }) {
   const [account,setAccount] = useState<Account>();
-  const [demoCards,setDemoCards] = useState<ArtCard[]>();
+  const [importId,setImportId] = useState(0);
+  const [demoCards,setDemoCards] = useState<StoryCard[]>();
   const [locale,setLocale] = useState("en");
   const [panel,setPanel] = useState<Panel>();
   const [error,setError] = useState("");
@@ -67,6 +70,8 @@ export default function Home({ configured }: { configured:boolean }) {
     const next = {days, source, tab, invite:invitation};
     activitySession.save(next);
     clearShortcut(tab);
+    // A new import must drop the previous name and photos, even for identical date ranges.
+    setImportId(id => id + 1);
     setAccount(next);
     setMenu(false);
     setPanel(undefined);
@@ -75,7 +80,7 @@ export default function Home({ configured }: { configured:boolean }) {
   function demo() {
     const {cards} = highlights(summarize(demoDays())!,String(YEAR),locale,t);
     // Include the demo label in the canvas itself, even on small screens.
-    setDemoCards(cards.map(card => ({...card,eyebrow:`${t.sample} · ${card.eyebrow}`})));
+    setDemoCards(cards.map(card => ({...card,demoLabel:t.sample})));
     setPanel(undefined);
     setMenu(false);
   }
@@ -193,8 +198,8 @@ export default function Home({ configured }: { configured:boolean }) {
         </div>
       </div>
     </header>
-    {account ? <Dashboard key={account.source+account.days[0]?.date+account.days.length} account={account} locale={locale}
-      selectTab={selectTab} change={() => { destination.current=account.tab; setPanel("data"); }}/> :
+    {account ? <Dashboard key={importId} account={account} locale={locale}
+      selectTab={selectTab} change={next => { destination.current=account.tab; setPanel(next); }}/> :
       <main className="shell">
         {invite && <div className="invitation"><Users/>{t.joined}</div>}
         <section className="hero">
@@ -219,10 +224,13 @@ export default function Home({ configured }: { configured:boolean }) {
               </button>)}
           </div>
         </section>
-        <section id="faq">
-          <h2>{t.faq}</h2>
-          {[[t.question1,t.answer1],[t.question2,t.answer2],[t.question3,t.answer3]].map(([q,a]) =>
-            <details key={q}><summary>{q}<Plus/></summary><p>{a}</p></details>)}
+        <section id="faq" aria-labelledby="faq-title" style={{overflowWrap:"anywhere"}}>
+          <h2 id="faq-title">{t.faq}</h2>
+          {Object.entries(faq(locale)).map(([topic,[question,answer]]) =>
+            <details key={topic}>
+              <summary><span>{question}</span><Plus aria-hidden="true"/></summary>
+              <p>{answer}</p>
+            </details>)}
         </section>
       </main>}
     <footer className="shell"><span>Fit Wrapped · Sid Agarwal</span>
@@ -269,14 +277,7 @@ export default function Home({ configured }: { configured:boolean }) {
           {panel === "error" && <p role="alert">{error}</p>}
           {google}{upload}{!account && preview}
         </>}
-        {panel === "privacy" && <>
-          <p>Local files and photos stay in your browser. Google Health activity passes through our server once per import. Sign-in uses temporary cookies. We don’t request offline access or save activity history on our server.</p>
-          <p>To restore your dashboard after a refresh, this tab temporarily keeps imported daily totals, workouts, the data source and your last dashboard tab in browser session storage. This snapshot doesn’t include credentials or update automatically. Reconnect or import again for new data.</p>
-          <p>Choose <b>{t.leave}</b> to clear this tab’s snapshot, especially on a shared device. Browsers may restore closed tabs. If session storage is blocked or full, you may need to import again after refreshing.</p>
-          <p>Achievements are calculated in your browser. Targets, activity labels and pairing details saved by older versions may remain in browser storage. Previously synced targets and labels may remain on the server. This version doesn’t access or delete those records. Contact the site operator about server-side removal.</p>
-          <p>Matchups use a membership cookie. The server stores challenge settings, your alias and the totals you explicitly share. Members see your alias and submitted totals. Leave a matchup or delete it as host to remove those records.</p>
-          <p>Google data use follows the <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noreferrer">Google API Services User Data Policy</a>, including Limited Use. <a href="https://myaccount.google.com/connections" target="_blank" rel="noreferrer">Revoke access</a>.</p>
-        </>}
+        {panel === "privacy" && <Privacy locale={locale} onClear={account?.days.length ? exit : undefined}/>}
         {panel === "terms" && <p>Fit Wrapped is independent of Google and Apple. Use only activity records you’re authorized to share. Results depend on your data coverage and may differ from your device. This is not medical advice. Review any card or challenge score before sharing it.</p>}
       </section>}
     </dialog>

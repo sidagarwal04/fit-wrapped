@@ -9,7 +9,7 @@ import type { Day, Workout } from "../lib/recap";
 import { workoutDistanceFormatter, workoutHistory, workoutStats, workoutTrend, type WorkoutMetric } from "../lib/workouts";
 import s from "./workouts.module.css";
 
-type Props = { days: Day[]; locale: string; period: string };
+type Props = { days: Day[]; locale: string; period: string; week?: { from: string; to: string } };
 type Entry = ReturnType<typeof workoutHistory>[number];
 type Four = [string, string, string, string];
 function labels(
@@ -193,10 +193,10 @@ function Chart({ points, metric, ui }: {
   </div>;
 }
 
-function Overview({ days, workouts, ui }: { days: Day[]; workouts: Workout[]; ui: Presentation }) {
+function Overview({ days, week, workouts, ui }: Pick<Props, "days" | "week"> & { workouts: Workout[]; ui: Presentation }) {
   const [chosen, choose] = useState<(typeof metrics)[number]>("minutes");
   const stats = useMemo(() => workoutStats(workouts), [workouts]);
-  const points = useMemo(() => workoutTrend(days, workouts), [days, workouts]);
+  const points = useMemo(() => workoutTrend(days, workouts, week), [days, workouts, week]);
   const { text, format } = ui;
   const singleType = workouts.every(w => w.type === workouts[0].type);
   const available = metrics.filter(m => stats[m].value != null && (m !== "pace" || singleType));
@@ -259,7 +259,7 @@ function DailyEntry({ entry, ui }: { entry: Entry; ui: Presentation }) {
   </details>;
 }
 
-function Feed({ days, locale, period }: Props) {
+function Feed({ days, locale, period, week }: Props) {
   const [query, setQuery] = useState("");
   const [type, setType] = useState("");
   const [limit, setLimit] = useState(pageSize);
@@ -293,7 +293,7 @@ function Feed({ days, locale, period }: Props) {
       <Search size={28} /><strong>{text.none}</strong>
       <button type="button" onClick={() => { setQuery(""); setType(""); }}>{text.reset}</button>
     </div> : <>
-      <Overview days={days} workouts={workouts} ui={ui} />
+      <Overview days={days} week={week} workouts={workouts} ui={ui} />
       <section className={s.card}>
         <h2 aria-live="polite">{text.feed} <span>{number(filtered.length)}</span></h2>
         {filtered.slice(0, limit).map(entry =>

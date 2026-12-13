@@ -200,10 +200,10 @@ function Board({ match, today, source, days, locale, busy, submit, error, t }: P
     {done && winners.length > 0 && <>
       <button className={s.secondary} onClick={() => setRecapping(true)}>{appCopy(locale).resume} · {t.recap}<ArrowRight size={17}/></button>
       {recapping && <Story close={() => setRecapping(false)} t={appCopy(locale)} cards={[
-        {eyebrow:t.recap,title:match.name,subtitle:dates(period,locale),
+        {scene:{kind:"matchup"},eyebrow:t.recap,title:match.name,subtitle:dates(period,locale),
           stats:[{label:t.members,value:String(match.players.length)}]},
-        {eyebrow:t[match.metric],title:format(ranked[0].total!),subtitle:winners.length>1 ? t.tie : t.first,stats:[]},
-        {eyebrow:match.name,title:new Intl.ListFormat(locale).format(winners),subtitle:t.recap,
+        {scene:{kind:"matchup"},eyebrow:t[match.metric],title:format(ranked[0].total!),subtitle:winners.length>1 ? t.tie : t.first,stats:[]},
+        {scene:{kind:"matchup"},eyebrow:match.name,title:new Intl.ListFormat(locale).format(winners),subtitle:t.recap,
           stats:ranked.filter(p => p.total !== null).slice(0,3).map(p => ({label:p.alias,value:format(p.total!)}))},
       ]}/>}
     </>}

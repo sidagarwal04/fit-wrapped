@@ -1,4 +1,4 @@
-import { DAY, iso, type Day, type Source } from "./recap";
+import { DAY, iso, weekStart, type Day, type Source } from "./recap";
 
 export const metrics = {
   steps: "Steps", distance: "Distance", minutes: "Active minutes", streak: "10k streak",
@@ -27,7 +27,7 @@ export function validDate(value: unknown): value is string {
 export function preset(today: string, unit: "week" | "month"): Period {
   const d = new Date(today);
   const start = unit === "week"
-    ? iso(d.getTime() - ((d.getUTCDay() + 6) % 7) * DAY)
+    ? iso(weekStart(d))
     : today.slice(0, 8) + "01";
   return round({ start, end: start, repeat: unit === "week" ? "weekly" : "monthly" }, 0);
 }

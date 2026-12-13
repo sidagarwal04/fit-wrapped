@@ -147,13 +147,14 @@
 
 .layouts {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
 }
 
 .layouts label span {
   flex-direction: column;
-  height: 76px;
+  min-height: 76px;
+  overflow-wrap: anywhere;
 }
 
 .colors {
@@ -189,35 +190,32 @@
   border: 1px dashed #95a9c6;
 }
 
-.stats {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.stats label span {
-  gap: 5px;
-  padding: 7px 12px;
-  border-radius: 24px;
-  overflow-wrap: anywhere;
-}
-
-.stats svg { flex-shrink: 0; }
-.stats input:not(:checked) + span svg { display: none; }
-
 .export {
   grid-area: export;
-  padding: 18px 28px 20px;
+  min-width: 0;
+  padding: 16px 28px;
   border-top: 1px solid var(--line);
 }
 
+.modal .apply {
+  width: 100%;
+  margin-bottom: 8px;
+  color: #115ccf;
+  border: 1px solid #bad3fb;
+  background: #edf5ff;
+}
+
+.export button { padding: 6px 10px; overflow-wrap: anywhere; }
+.export svg { flex-shrink: 0; }
+
 .actions button {
-  flex: 1 0 auto;
+  flex: 1 1 auto;
   min-height: 48px;
-  white-space: nowrap;
 }
 
 .actions button:last-child { background: var(--blue); color: white; }
+
+.export p:empty { margin: 0; }
 
 .export p {
   margin: 10px 0 0;
@@ -246,9 +244,9 @@
   .stage canvas { border-radius: 10px; }
   .controls { padding: 16px 20px; }
   .controls > * + * { margin-top: 16px; }
-  .layouts label span { height: 62px; gap: 4px; }
+  .layouts label span { min-height: 62px; gap: 4px; }
   .export { padding: 12px 16px max(env(safe-area-inset-bottom), 12px); }
-  .actions button { font-size: 14px; min-height: 44px; }
+  .export button { font-size: 14px; min-height: 44px; }
 }
 
 @media (max-height: 500px) and (min-width: 490px) {

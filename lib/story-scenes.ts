@@ -1,9 +1,10 @@
 import type { ArtCard } from "./artwork";
 import type { Recap } from "./recap";
+import { drawInviteCode, inviteHost } from "./story-invite";
 
 // Scene identity follows the metric, even when a source skips half the deck.
 export type Scene =
-  | { kind: "steps" | "distance" | "best" | "streak" | "workouts" | "time" | "energy" | "summary" }
+  | { kind: "steps" | "distance" | "best" | "streak" | "workouts" | "time" | "energy" | "summary" | "invite" }
   | { kind: "month"; daily: (number | null)[]; offset: number }
   | { kind: "weekday"; means: number[]; labels: string[]; top: number }
   | { kind: "style"; style: Recap["personality"] };
@@ -69,12 +70,12 @@ function label(c: C, value: string, y: number, size: number, color: string,
   c.fillText(value, x, y, max);
 }
 
-function header(c: C, color: string, context?: string) {
+function brandIcon(c: C, x: number, y: number, scale = 1) {
   // Draw app/icon.svg synchronously, including on the first exported frame.
-  box(c, "#ffffff", 64, 56, 78, 78, 20);
+  box(c, "#ffffff", x, y, 78 * scale, 78 * scale, 20 * scale);
   c.save();
-  c.translate(73, 65);
-  c.scale(1.25, 1.25);
+  c.translate(x + 9 * scale, y + 9 * scale);
+  c.scale(1.25 * scale, 1.25 * scale);
   const fold = c.createLinearGradient(1, 11, 8.2, 45);
   fold.addColorStop(0, "#132b98");
   fold.addColorStop(1, "#1967ed");
@@ -82,15 +83,17 @@ function header(c: C, color: string, context?: string) {
   shape(c, "M7 27 12 11Q14.5 3 24 3H47L45 9Q43 15 36 15H23Q12 15 7 27Z", "#1967ed");
   shape(c, "M1 45 6 30Q9 21 19 21H38L36 27Q34 33 27 33H17Q6 33 1 45Z", "#0cc9aa");
   c.restore();
+}
+
+function header(c: C, color: string, card: ArtCard) {
+  brandIcon(c, 64, 56);
   label(c, "Fit Wrapped", 95, 45, color, 285, 158, 800, "left");
-  if (context) label(c, context, 96, 41, color, 535, 1010, 650, "right");
+  if (card.demoLabel) label(c, card.demoLabel, 95, 41, color, 535, 470, 650, "left");
 }
 
 function heroHeading(c: C, card: ArtCard, headerColor: string, y: number, color = headerColor, width = 940) {
-  // Home prefixes sample cards with a localized “Demo · ”. Keep that in the header.
-  const [first, heading] = card.eyebrow.split(" · ");
-  header(c, headerColor, heading ? first : undefined);
-  label(c, heading ?? first, y, 68, color, width, 540, 750);
+  header(c, headerColor, card);
+  label(c, card.eyebrow, y, 68, color, width, 540, 750);
 }
 
 function heroTitle(c: C, value: string, y: number, size: number, color: string, width = 940) {
@@ -138,7 +141,8 @@ function confetti(c: C, p: number, colors: string[], edgesOnly = false) {
 
 function steps(c: C, card: ArtCard, p: number) {
   box(c, gradient(c, 0, 1920, "#243cff", "#455dff", "#1919a4"), 0, 0, 1080, 1920);
-  header(c, paper, card.eyebrow);
+  header(c, paper, card);
+  if (card.displayName) label(c, card.displayName, 200, 52, paper, 810, 540, 700);
   c.save();
   c.translate(540, 415);
   c.transform(1, -.075, -.18, 1, 0, 0);
@@ -189,7 +193,7 @@ function distance(c: C, card: ArtCard, p: number) {
     if (y < 540 && x > 70 && x < 1010) continue;
     star(c, paper, x, y, (i%6 ? 5 : 23) * (1 + .35 * wave(i*.23 + p*2)));
   }
-  header(c, paper, card.eyebrow);
+  header(c, paper, card);
   label(c, card.subtitle.toUpperCase(), 266, 70, "#ffc088", 908);
   label(c, card.title, 428, 189, paper);
   const y = 944 + 180 * (1 - ease(3*p));
@@ -332,12 +336,12 @@ function weekday(c: C, card: ArtCard, scene: Extract<Scene,{kind:"weekday"}>, p:
     const h = 18 + 50 * Math.abs(wave(i*.045+p*2)*wave(i*.014+p));
     box(c, mint, 64+i*10, 1540-h/2, 5,h,3);
   }
-  stats(c, card, 1696, paper, mint);
+  stats(c, card, 1680, paper, mint);
 }
 
 function streak(c: C, card: ArtCard, p: number) {
   box(c, gradient(c, 0, 1920, "#1a1026","#5b1223","#ee3918"), 0,0,1080,1920);
-  header(c, paper, card.eyebrow);
+  header(c, paper, card);
   for (let i=0;i<60;i++) {
     const x = (i*307)%1080 + wave(2*p+i*.1)*36;
     const y = 1220 - (i*413+p*1040)%1040;
@@ -381,7 +385,7 @@ function workouts(c: C, card: ArtCard, p: number) {
   star(c, gold,540,y,730,15,.46,.15*p);
   star(c, paper,540,y,545,11,.61,-.19*p);
   c.restore();
-  header(c, black, card.eyebrow);
+  header(c, black, card);
   c.save();
   c.translate(540,y + 46*wave(2*p));
   c.rotate(-.27 + .11*wave(2*p));
@@ -412,7 +416,7 @@ function workouts(c: C, card: ArtCard, p: number) {
 
 function time(c: C, card: ArtCard, p: number) {
   box(c, lime,0,0,1080,1920);
-  header(c,black,card.eyebrow);
+  header(c,black,card);
   label(c,card.subtitle.toUpperCase(),290,102,black);
   c.save();
   c.translate(540,997);
@@ -449,7 +453,7 @@ function time(c: C, card: ArtCard, p: number) {
 
 function energy(c: C, card: ArtCard, p: number) {
   box(c,gradient(c,0,1920,"#241250","#6819cf","#151246"),0,0,1080,1920);
-  header(c,paper,card.eyebrow);
+  header(c,paper,card);
   for (let i=0;i<19;i++) {
     c.save();
     c.translate(540,827);
@@ -526,7 +530,7 @@ function style(c: C, card: ArtCard, scene: Extract<Scene,{kind:"style"}>, p: num
   heroHeading(c, card, black, 1200, "#6336ca", 780);
   heroTitle(c,card.title,1310,106,black,780);
   label(c,card.subtitle,1425,55,black,766,540,620);
-  stats(c,card,1710,black);
+  stats(c,card,1680,black);
 }
 
 function summary(c: C, card: ArtCard, p: number) {
@@ -560,6 +564,30 @@ function summary(c: C, card: ArtCard, p: number) {
   }
 }
 
+function invite(c: C, card: ArtCard) {
+  box(c,gradient(c,0,1920,"#2726ba","#4b53ff","#201466"),0,0,1080,1920);
+  star(c,"#ffffff12",540,1068,1210,24,.32);
+  star(c,pink,191,205,96,8,.52,.18);
+  star(c,paper,302,127,38);
+  star(c,lime,863,160,90,4,.26,.24);
+  star(c,gold,764,249,39);
+  brandIcon(c,442.5,98,2.5);
+  heroTitle(c,card.title,407,158,lime,918);
+  heroTitle(c,card.subtitle,551,114,paper,918);
+
+  // Keep the QR and its five-module white margin clear of every decoration.
+  box(c,black,114,654,852,870,68);
+  box(c,"#ffffff",126,648,828,840,56);
+  drawInviteCode(c,540,1068);
+  label(c,card.eyebrow,1580,57,paper,888,540,700);
+  c.save();
+  c.translate(540,1712);
+  c.rotate(-.045);
+  box(c,lime,-600,-74,1200,148);
+  label(c,inviteHost,0,78,black,902,0,800);
+  c.restore();
+}
+
 /** Draw at a normalized time. The player, still image and video share the same coordinates. */
 export function drawScene(c: C, card: ArtCard, scene: Scene, progress: number) {
   c.save();
@@ -577,6 +605,7 @@ export function drawScene(c: C, card: ArtCard, scene: Scene, progress: number) {
     case "energy": energy(c,card,progress); break;
     case "style": style(c,card,scene,progress); break;
     case "summary": summary(c,card,progress); break;
+    case "invite": invite(c,card); break;
   }
   c.restore();
 }

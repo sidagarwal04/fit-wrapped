@@ -3,6 +3,7 @@ import test from "node:test";
 import { copy, languages } from "../lib/copy";
 import { buckets, highlights, periods } from "../lib/periods";
 import { demoHistory, summarize, type Day } from "../lib/recap";
+import { workoutTrend } from "../lib/workouts";
 
 const t = copy("en");
 const days: Day[] = [
@@ -21,7 +22,41 @@ test("weeks cross calendar years, while month selection respects leap days", () 
   assert.equal(summary.average,11500);
   assert.equal(summary.minutes,30);
   assert.equal(summary.workouts.length,1);
+  const chart = buckets(summary,"week","en");
+  assert.deepEqual(chart.map(b => b.label), ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"]);
+  assert.deepEqual(chart.map(b => b.steps), [undefined,undefined,11000,12000,undefined,undefined,undefined]);
+  const workouts = workoutTrend(summary.days,summary.workouts,week);
+  assert.equal(workouts[0].date,week.from);
+  assert.equal(workouts.at(-1)?.date,week.to);
+  assert.deepEqual(workouts.map(p => p.stats?.minutes.value), [undefined,undefined,undefined,undefined,25,undefined,undefined]);
   assert.equal(periods(days,"month","en",t).at(-1)?.to,"2024-02-29");
+});
+
+test("each locale keeps Monday first and the Saturday peak sixth across New Year", () => {
+  const values = [0,200,300,400,500,8180,700];
+  const dates = ["2025-12-29","2025-12-30","2025-12-31","2026-01-01","2026-01-02","2026-01-03","2026-01-04"];
+  const input = dates.map((date,i) => ({date,steps:values[i]}));
+  input.push({date:"2026-01-05",steps:50000});
+  for (const locale of Object.keys(languages)) {
+    const labels = copy(locale);
+    const [next,week] = periods(input,"week",locale,labels);
+    assert.equal(next.from,"2026-01-05");
+    assert.equal(week.from,dates[0]);
+    assert.equal(week.to,dates[6]);
+    const data = summarize(input,week)!;
+    assert.equal(data.weekday,"Saturday");
+    assert.equal(data.personality,"Weekend Warrior");
+    const name = (date:string, weekday:"short"|"narrow"|"long") =>
+      new Date(date).toLocaleDateString(locale,{weekday,timeZone:"UTC"});
+    assert.deepEqual(buckets(data,"week",locale),dates.map((date,i) => ({label:name(date,"short"),steps:values[i]})));
+    const card = highlights(data,week.label,locale,labels).cards.find(c=>c.scene.kind === "weekday");
+    assert.ok(card?.scene.kind === "weekday");
+    assert.equal(card.title,name(dates[5],"long"));
+    assert.equal(card.subtitle,`${values[5].toLocaleString(locale)} ${labels.steps}`);
+    assert.equal(card.scene.top,5);
+    assert.deepEqual(card.scene.means,values);
+    assert.deepEqual(card.scene.labels,dates.map(date => name(date,"narrow")));
+  }
 });
 
 test("all-time groups by distinct year and workout-only views don't invent daily metrics", () => {
@@ -48,16 +83,16 @@ test("calendar and weekday scenes use the selected days, preserving gaps and rea
   const {cards} = highlights(data,"2024","en",t);
   const month = cards.find(c => c.scene?.kind === "month")?.scene;
   assert.ok(month?.kind === "month");
-  assert.equal(month.offset, 4);
+  assert.equal(month.offset, 3);
   assert.equal(month.daily.length, 29);
   assert.equal(month.daily[0], 0);
   assert.equal(month.daily[6], null);
   assert.equal(month.daily.at(-1), 24000);
   const week = cards.find(c=>c.scene?.kind === "weekday")?.scene;
   assert.ok(week?.kind === "weekday");
-  assert.equal(week.top, 4);
-  assert.equal(week.means[4], 12000);
-  assert.equal(week.labels[4], "T");
+  assert.equal(week.top, 3);
+  assert.equal(week.means[3], 12000);
+  assert.equal(week.labels[3], "T");
 });
 
 test("localized annual and monthly stories always finish with a summary", () => {

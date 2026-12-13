@@ -1,22 +1,27 @@
 import { drawScene, type Scene } from "./story-scenes";
+import { inviteHost } from "./story-invite";
 
-export type ArtCard = {
-  scene?: Scene;
+type CardContent = {
   displayName?: string;
+  demoLabel?: string;
   eyebrow: string;
   title: string;
   subtitle: string;
   stats: { label: string; value: string }[];
 };
 
-// Workouts and matchups can use posters, but every personal or demo highlight needs a scene.
-export type StoryCard = ArtCard & { scene: Scene };
+// A poster is an explicit matchup choice, never the default for an incomplete wrap.
+export type StoryCard = CardContent & { scene: Scene; design?: Design };
+export type MatchupCard = CardContent & { scene: { kind: "matchup" }; design?: never };
+export type ArtCard = StoryCard | MatchupCard;
 
 function byline(card: ArtCard, label = card.eyebrow) {
-  return card.displayName ? `${card.displayName} · ${label}` : label;
+  const context = card.displayName ?? card.demoLabel;
+  return context ? `${context} · ${label}` : label;
 }
 
 export function storyLabel(card: ArtCard) {
+  if (card.scene.kind === "invite") return `${card.title} ${card.subtitle}. ${card.eyebrow}: ${inviteHost}`;
   return [`${byline(card)}: ${card.title} ${card.subtitle}`, ...card.stats.map(s => `${s.label}: ${s.value}`)].join(". ");
 }
 
@@ -297,28 +302,21 @@ export function storyContext(canvas: HTMLCanvasElement) {
   return c;
 }
 
-export function drawStoryFrame(c: Context, card: ArtCard, progress: number) {
-  if (card.scene) {
-    // Hero scenes split “context · heading”. Keep dots inside a name in the context.
-    const name = card.displayName?.replaceAll(" ·", "\u00a0·");
-    const sceneCard = name ? { ...card, eyebrow: `${name} · ${card.eyebrow}` } : card;
-    return drawScene(c, sceneCard, card.scene, progress);
+// Studio supplies a draft override. Covers, playback and both exports use the applied design.
+export function drawStoryFrame(c: Context, card: ArtCard, progress: number, design = card.design) {
+  if (!design || design.layout === "Story" || card.scene.kind === "invite") {
+    if (card.scene.kind !== "matchup") return drawScene(c, card, card.scene, progress);
+    design = { layout:"Poster", tone:palette[0] };
   }
-  const design: Design = { layout:"Poster", tone:palette[0] };
   background(c, design);
-  poster(c, card, design, progress);
+  if (design.layout === "Race bib") bib(c, card, design);
+  else if (design.layout === "Receipt") receipt(c, card, design);
+  else poster(c, card, design, progress);
 }
 
-export async function renderImage(canvas: HTMLCanvasElement, card: ArtCard,
-  design: Design = { layout: "Story", tone: palette[0] }): Promise<File> {
+export async function renderImage(canvas: HTMLCanvasElement, card: ArtCard, design?: Design): Promise<File> {
   const c = await context(canvas);
-  if (design.layout === "Story") drawStoryFrame(c, card, 1);
-  else {
-    background(c, design);
-    if (design.layout === "Race bib") bib(c, card, design);
-    else if (design.layout === "Receipt") receipt(c, card, design);
-    else poster(c, card, design);
-  }
+  drawStoryFrame(c, card, 1, design);
   return new Promise((resolve, reject) => canvas.toBlob(blob => {
     if (!blob) reject(new Error("Couldn’t create the image. Try again without a photo."));
     else resolve(new File([blob], "fit-wrapped.png", { type: "image/png" }));
@@ -359,16 +357,17 @@ function recorderFor(stream: MediaStream) {
 }
 
 export async function saveVideo(cards: ArtCard[], signal: AbortSignal,
-  onProgress: (fraction: number) => void): Promise<void> {
+  onProgress: (fraction: number) => void, speed = 1): Promise<void> {
   signal.throwIfAborted();
   if (!cards.length) throw new Error("Choose at least one card to record.");
+  if (!Number.isFinite(speed) || speed <= 0) throw new RangeError("Invalid playback speed.");
   if (typeof MediaRecorder === "undefined" || !MediaRecorder.isTypeSupported) throw new Error(unsupported);
   const canvas = document.createElement("canvas");
   if (!canvas.captureStream) throw new Error(unsupported);
   const c = await context(canvas, 2 / 3);
   signal.throwIfAborted();
 
-  const seconds = 4;
+  const seconds = 3.7 / speed;
   const fps = 30;
   function frame(index: number, progress: number) {
     drawStoryFrame(c, cards[index], progress);

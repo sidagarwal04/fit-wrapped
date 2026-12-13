@@ -1,13 +1,14 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { Activity, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Dumbbell, Flame, Footprints, LayoutDashboard, Medal, Play, Route, Sparkles, Timer, Users } from "lucide-react";
+import { Activity, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Dumbbell, Flame, Footprints, LayoutDashboard, Medal, Play, Route, Sparkles, Timer, Upload, Users } from "lucide-react";
 import { summarize, type Day, type Source } from "../lib/recap";
 import { achievements } from "../lib/achievements";
 import { buckets, highlights, periods, type Unit } from "../lib/periods";
 import { copy } from "../lib/copy";
-import { displayName, limitName, nameLabels, personalizeCards } from "../lib/personalization";
+import { limitName, nameLabels, personalWrap } from "../lib/personalization";
+import type { Design } from "../lib/artwork";
 import Achievements from "./Achievements";
 import styles from "./wrapName.module.css";
 
@@ -20,17 +21,64 @@ export type Tab = keyof typeof tabs;
 export type Account = { days:Day[]; source:Exclude<Source,"Demo">; tab:Tab; invite?:string };
 const icons = [Footprints,Timer,Route,Dumbbell,Flame,Activity,Medal,Sparkles];
 
+function GoogleSourceMenu({ source, importLabel, onImport }: {
+  source:string; importLabel:string; onImport:()=>void;
+}) {
+  const [open,setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const id = useId();
+
+  useEffect(() => {
+    if (!open) return;
+    function dismiss(event:Event) {
+      if (!root.current?.contains(event.target as Node)) setOpen(false);
+    }
+    document.addEventListener("pointerdown",dismiss);
+    document.addEventListener("focusin",dismiss);
+    return () => {
+      document.removeEventListener("pointerdown",dismiss);
+      document.removeEventListener("focusin",dismiss);
+    };
+  },[open]);
+
+  function close() {
+    setOpen(false);
+    trigger.current?.focus();
+  }
+
+  return <div className="source-menu" ref={root} onKeyDown={e => {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      setOpen(true);
+    } else if (open && (e.key === "Escape" || e.key === "Tab")) {
+      if (e.key === "Escape") e.preventDefault();
+      close();
+    }
+  }}>
+    <button className="source-tag" ref={trigger} id={id} aria-haspopup="menu" aria-expanded={open}
+      aria-controls={open ? `${id}-menu` : undefined} onClick={() => setOpen(!open)}>
+      {source}<ChevronDown size={15} aria-hidden="true"/>
+    </button>
+    {open && <div role="menu" id={`${id}-menu`} aria-labelledby={id}>
+      <button role="menuitem" tabIndex={-1} autoFocus aria-haspopup="dialog" onClick={() => { close(); onImport(); }}>
+        <Upload size={17} aria-hidden="true"/>{importLabel}
+      </button>
+    </div>}
+  </div>;
+}
+
 export default function Dashboard({ account, locale, selectTab, change }: {
-  account:Account; locale:string; selectTab:(tab:Tab)=>void; change:()=>void;
+  account:Account; locale:string; selectTab:(tab:Tab)=>void; change:(panel:"data" | "import")=>void;
 }) {
   const {days, source, invite, tab} = account;
   const t = copy(locale);
   const [unit,setUnit] = useState<Unit>("year");
   const [anchor,setAnchor] = useState(days.at(-1)?.date ?? "");
   const [playing,setPlaying] = useState(false);
-  // Keep the name in this dashboard only, never in the saved activity session.
+  // Personalization (including decoded photos) never enters the saved activity session.
   const [nameInput,setNameInput] = useState("");
-  const name = displayName(nameInput);
+  const [designs,setDesigns] = useState<Record<string, Design | undefined>>({});
   const [nameLabel,nameHint] = nameLabels(locale);
   const ranges = useMemo(() => periods(days, unit, locale, t),[days,unit,locale,t]);
   const singleYear = unit === "year" && ranges.length === 1;
@@ -40,9 +88,11 @@ export default function Dashboard({ account, locale, selectTab, change }: {
   const data = useMemo(() => summarize(selected,period),[selected,period]);
   const earned = useMemo(() => data ? achievements(data,unit,locale,t) : [],[data,unit,locale,t]);
   const result = useMemo(() => data && highlights(data,period.label,locale,t),[data,period,locale,t]);
-  const cards = useMemo(() => personalizeCards(result?.cards ?? [],name),[result,name]);
+  const wrapId = `${unit}:${period?.from}`;
+  const design = designs[wrapId];
+  const {name,cover,cards} = useMemo(() => personalWrap(result?.cards ?? [],nameInput,design),[result,nameInput,design]);
   const chart = useMemo(() => data ? buckets(data,unit,locale) : [],[data,unit,locale]);
-  const max = Math.max(...chart.map(x => x.steps),1);
+  const max = Math.max(...chart.map(x => x.steps ?? 0),1);
   const fmt = (n:number) => n.toLocaleString(locale);
   const sourceName = source === "Local" ? t.data : source;
 
@@ -54,27 +104,29 @@ export default function Dashboard({ account, locale, selectTab, change }: {
           <Icon size={18}/>{t[name]}
         </button>;
       })}</nav>
-      <button className="source-tag" onClick={change}>{sourceName}<ChevronDown size={15}/></button>
+      {source === "Google Health" ?
+        <GoogleSourceMenu source={source} importLabel={t.upload} onImport={() => change("import")}/> :
+        <button className="source-tag" aria-haspopup="dialog" onClick={() => change("data")}>{sourceName}<ChevronDown size={15}/></button>}
     </div>
     {tab === "matchups" ? <Matchups days={days} source={source} locale={locale} invite={invite}/> :
       <>
         <div className="dash-title" style={singleYear ? {marginBottom:18} : undefined}>
           <h1>{tab === "workouts" ? t.workouts : t.summary}</h1>
           <div className="period-switch">
-            {(["week","month","year","all"] as const).map(key =>
+            {(["week","month","year"] as const).map(key =>
               <button key={key} aria-pressed={unit === key} onClick={() => setUnit(key)}>{t[key]}</button>)}
           </div>
         </div>
         {!singleYear && <div className="period">
-          {unit !== "all" && <button aria-label={t.previous} disabled={i+1 === ranges.length} onClick={() => setAnchor(ranges[i+1].from)}><ChevronLeft size={19}/></button>}
+          <button aria-label={t.previous} disabled={i+1 === ranges.length} onClick={() => setAnchor(ranges[i+1].from)}><ChevronLeft size={19}/></button>
           <label className="picker"><CalendarDays size={17}/>{period.label}
-            {unit !== "all" && <><ChevronDown size={16}/><select aria-label={t.range} value={period.from} onChange={e => setAnchor(e.target.value)}>
+            <ChevronDown size={16}/><select aria-label={t.range} value={period.from} onChange={e => setAnchor(e.target.value)}>
               {ranges.map(r => <option key={r.from} value={r.from}>{r.label}</option>)}
-            </select></>}
+            </select>
           </label>
-          {unit !== "all" && <button aria-label={t.next} disabled={!i} onClick={() => setAnchor(ranges[i-1].from)}><ChevronRight size={19}/></button>}
+          <button aria-label={t.next} disabled={!i} onClick={() => setAnchor(ranges[i-1].from)}><ChevronRight size={19}/></button>
         </div>}
-        {tab === "workouts" ? <Workouts locale={locale} days={selected} period={period.label}/> :
+        {tab === "workouts" ? <Workouts locale={locale} days={selected} period={period.label} week={unit === "week" ? period : undefined}/> :
           !data || !result ? <p>{t.empty}</p> :
           <div className="summary-grid">
             <div className="metrics">
@@ -87,7 +139,7 @@ export default function Dashboard({ account, locale, selectTab, change }: {
               })}
             </div>
             <section className="wrap-preview">
-              <div className="wrap-cover"><StoryCover card={cards[0]}/></div>
+              <div className="wrap-cover"><StoryCover card={cover}/></div>
               <div className="wrap-details">
                 <span>{sourceName} · {period.label}</span>
                 <h2>{!name ? "Fit Wrapped" : locale === "en" ? <><bdi>{name}</bdi>’s Fitness Wrapped</> : <><bdi>{name}</bdi> · Fit Wrapped</>}</h2>
@@ -105,7 +157,8 @@ export default function Dashboard({ account, locale, selectTab, change }: {
             {!!chart.length && <section className="trend">
               <h2>{t.trend}</h2>
               <div className="chart">
-                {chart.map(({steps,label},idx) =>
+                {chart.map(({steps,label},idx) => steps == null ?
+                  <div key={idx}><small>{label}</small></div> :
                   <div key={idx} tabIndex={0} aria-label={`${label}: ${fmt(steps)}`}>
                     <span>{label}: {fmt(steps)}</span>
                     <i style={{height:`${100*steps/max}%`}}/>
@@ -113,7 +166,8 @@ export default function Dashboard({ account, locale, selectTab, change }: {
                   </div>)}
               </div>
             </section>}
-            {playing && <Story cards={cards} close={() => setPlaying(false)} t={t}/>}
+            {playing && <Story cards={cards} close={() => setPlaying(false)} t={t}
+              applyDesign={next => setDesigns(previous => ({ ...previous, [wrapId]: next }))}/>}
           </div>}
       </>}
   </main>;

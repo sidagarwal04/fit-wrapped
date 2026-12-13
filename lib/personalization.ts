@@ -1,4 +1,4 @@
-import type { StoryCard } from "./artwork";
+import type { Design, StoryCard } from "./artwork";
 
 const labels: Record<string, [string, string]> = {
   en: ["Name (optional)", "Appears on shared cards."],
@@ -36,6 +36,14 @@ export function displayName(value: string) {
   return /[\p{L}\p{N}\p{P}\p{S}]/u.test(name) ? limitName(name).trimEnd() : "";
 }
 
-export function personalizeCards(cards: StoryCard[], name: string): StoryCard[] {
-  return name ? cards.map(card => ({ ...card, displayName: name })) : cards;
+export function personalizeCards(cards: StoryCard[], name: string, design?: Design): StoryCard[] {
+  if (!name && !design) return cards;
+  return cards.map(card => ({ ...card, ...(name && { displayName: name }), ...(design && { design }) }));
+}
+
+// Build the dashboard cover and player together from the same illustrated deck.
+export function personalWrap(highlights: StoryCard[], input: string, design?: Design) {
+  const name = displayName(input);
+  const cards = personalizeCards(highlights, name, design);
+  return { name, cover: cards[0], cards };
 }
