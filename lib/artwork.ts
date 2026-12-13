@@ -1,7 +1,9 @@
 import { drawScene, type Scene } from "./story-scenes";
 import { inviteHost } from "./story-invite";
 
-type CardContent = {
+export type StoryCard = {
+  scene: Scene;
+  design?: Design;
   displayName?: string;
   demoLabel?: string;
   eyebrow: string;
@@ -10,17 +12,12 @@ type CardContent = {
   stats: { label: string; value: string }[];
 };
 
-// A poster is an explicit matchup choice, never the default for an incomplete wrap.
-export type StoryCard = CardContent & { scene: Scene; design?: Design };
-export type MatchupCard = CardContent & { scene: { kind: "matchup" }; design?: never };
-export type ArtCard = StoryCard | MatchupCard;
-
-function byline(card: ArtCard, label = card.eyebrow) {
+function byline(card: StoryCard, label = card.eyebrow) {
   const context = card.displayName ?? card.demoLabel;
   return context ? `${context} · ${label}` : label;
 }
 
-export function storyLabel(card: ArtCard) {
+export function storyLabel(card: StoryCard) {
   if (card.scene.kind === "invite") return `${card.title} ${card.subtitle}. ${card.eyebrow}: ${inviteHost}`;
   return [`${byline(card)}: ${card.title} ${card.subtitle}`, ...card.stats.map(s => `${s.label}: ${s.value}`)].join(". ");
 }
@@ -146,7 +143,7 @@ function background(c: Context, { tone, photo }: Design) {
   }
 }
 
-function grid(c: Context, stats: ArtCard["stats"], top: number, h: number, color: string, w: number) {
+function grid(c: Context, stats: StoryCard["stats"], top: number, h: number, color: string, w: number) {
   const columns = stats.length > 4 || stats.length === 3 ? 3 : Math.min(stats.length, 2);
   const rowHeight = h / Math.ceil(stats.length / columns);
   stats.forEach(({ label, value }, i) => {
@@ -161,7 +158,7 @@ function grid(c: Context, stats: ArtCard["stats"], top: number, h: number, color
   });
 }
 
-function poster(c: Context, card: ArtCard, design: Design, progress = 1) {
+function poster(c: Context, card: StoryCard, design: Design, progress = 1) {
   const { tone, photo } = design;
   const fg = photo ? white : tone.text;
   const count = card.stats.length;
@@ -213,7 +210,7 @@ function barcode(c: Context, y: number) {
   }
 }
 
-function bib(c: Context, card: ArtCard, { tone, photo }: Design) {
+function bib(c: Context, card: StoryCard, { tone, photo }: Design) {
   const fg = photo ? white : tone.text;
   if (!photo) {
     rings(c, 982, 220, 1.82, fg === white);
@@ -249,7 +246,7 @@ function bib(c: Context, card: ArtCard, { tone, photo }: Design) {
   c.restore();
 }
 
-function receipt(c: Context, card: ArtCard, { tone, photo }: Design) {
+function receipt(c: Context, card: StoryCard, { tone, photo }: Design) {
   if (!photo) rings(c, 1040, 1720, 2.9, tone.text === white);
   const statsHeight = Math.min(card.stats.length * 103, 568);
   const top = 482 - statsHeight / 2;
@@ -303,10 +300,9 @@ export function storyContext(canvas: HTMLCanvasElement) {
 }
 
 // Studio supplies a draft override. Covers, playback and both exports use the applied design.
-export function drawStoryFrame(c: Context, card: ArtCard, progress: number, design = card.design) {
+export function drawStoryFrame(c: Context, card: StoryCard, progress: number, design = card.design) {
   if (!design || design.layout === "Story" || card.scene.kind === "invite") {
-    if (card.scene.kind !== "matchup") return drawScene(c, card, card.scene, progress);
-    design = { layout:"Poster", tone:palette[0] };
+    return drawScene(c, card, card.scene, progress);
   }
   background(c, design);
   if (design.layout === "Race bib") bib(c, card, design);
@@ -314,7 +310,7 @@ export function drawStoryFrame(c: Context, card: ArtCard, progress: number, desi
   else poster(c, card, design, progress);
 }
 
-export async function renderImage(canvas: HTMLCanvasElement, card: ArtCard, design?: Design): Promise<File> {
+export async function renderImage(canvas: HTMLCanvasElement, card: StoryCard, design?: Design): Promise<File> {
   const c = await context(canvas);
   drawStoryFrame(c, card, 1, design);
   return new Promise((resolve, reject) => canvas.toBlob(blob => {
@@ -336,7 +332,7 @@ export function downloadFile(file: File) {
   }
 }
 
-export async function saveImage(card: ArtCard): Promise<void> {
+export async function saveImage(card: StoryCard): Promise<void> {
   downloadFile(await renderImage(document.createElement("canvas"), card));
 }
 
@@ -356,7 +352,7 @@ function recorderFor(stream: MediaStream) {
   throw new Error(unsupported);
 }
 
-export async function saveVideo(cards: ArtCard[], signal: AbortSignal,
+export async function saveVideo(cards: StoryCard[], signal: AbortSignal,
   onProgress: (fraction: number) => void, speed = 1): Promise<void> {
   signal.throwIfAborted();
   if (!cards.length) throw new Error("Choose at least one card to record.");

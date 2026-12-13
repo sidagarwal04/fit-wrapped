@@ -10,6 +10,8 @@ import { faq } from "../lib/faq";
 test("each homepage language has a distinct translation of every FAQ topic", () => {
   const english = faq("en");
   const topics = Object.keys(english);
+  assert.ok(!topics.includes("matchups"));
+  assert.doesNotMatch(JSON.stringify(english), /challenge|matchups?|overview/i);
   for (const locale of Object.keys(languages)) {
     const entries = faq(locale);
     assert.deepEqual(Object.keys(entries), topics, locale);
@@ -49,7 +51,7 @@ test("manual recovery answers link to Google Health with localized text", () => 
 test("localized answers identify the supported imports and dashboard controls", () => {
   for (const locale of Object.keys(languages)) {
     const t = copy(locale);
-    const { google, fit, apple, achievements, workouts } = faq(locale);
+    const { google, fit, apple, achievements, workouts, sharing } = faq(locale);
     assert.match(google.join(" "), /Google Fit(?!bit)/, locale);
     assert.match(google.join(" "), /Google Health/, locale);
     assert.ok(fit[1].includes(t.upload), locale);
@@ -57,6 +59,7 @@ test("localized answers identify the supported imports and dashboard controls", 
     assert.match(apple[1], /ZIP.*export\.xml/, locale);
     assert.ok(achievements[1].includes(t.overview), locale);
     assert.ok(achievements[1].includes(t.achievements), locale);
+    assert.ok(sharing[1].includes(t.overview), locale);
     assert.match(workouts[1], /km|км/, locale);
   }
 });

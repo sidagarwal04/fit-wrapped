@@ -1,15 +1,16 @@
 import test, { type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { encode } from "uqr";
-import { drawStoryFrame, palette, renderImage, saveImage, saveVideo, storyContext, storyLabel, type ArtCard } from "../lib/artwork";
+import { drawStoryFrame, palette, renderImage, saveImage, saveVideo, storyContext, storyLabel, type StoryCard } from "../lib/artwork";
 import { copy, languages } from "../lib/copy";
 import { highlights, periods } from "../lib/periods";
 import { personalWrap, personalizeCards } from "../lib/personalization";
 import { DAY, demoDays, iso, summarize, type Day } from "../lib/recap";
 import { storyDeck } from "../lib/story-invite";
 
-const card: ArtCard = {
-  scene: { kind: "matchup" },
+const card: StoryCard = {
+  scene: { kind: "distance" },
+  design: { layout: "Poster", tone: palette[0] },
   eyebrow: "Morning run",
   title: "10.2 km",
   subtitle: "Sunday",

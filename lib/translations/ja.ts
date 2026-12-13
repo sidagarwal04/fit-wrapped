@@ -1,11 +1,13 @@
 import type { Copy } from "../copy";
 
+const overview = "私の Fit Wrapped";
+
 export const ja: Copy = {
   how: "使い方", features: "機能", faq: "よくある質問", demo: "デモを試す", sample: "デモ",
   review: "2026年の振り返り", line1: "歩みでつづる", line2: "あなたの一年。",
   lead: "歩数やワークアウト、自己ベストをひとつのストーリーにまとめて、シェアしよう。",
   google: "Google で続ける", upload: "データを読み込む", note: "データは非公開です。何をシェアするかは自分で選べます。",
-  overview: "概要", workouts: "ワークアウト", matchups: "チャレンジ", stories: "ストーリー",
+  overview, workouts: "ワークアウト", stories: "ストーリー",
   achievements: "達成記録", noAchievements: "この期間のアクティビティにはまだ達成記録がありません。",
   millionClub: "100万歩クラブ", stepClub: "{n}歩クラブ", longestStreak: "1万歩の最長連続記録",
   marathonEquivalent: "フルマラソン換算", halfEquivalent: "ハーフマラソン換算", raceEquivalent: "レース距離換算",
@@ -18,13 +20,14 @@ export const ja: Copy = {
   design: "カスタマイズ", image: "画像を保存", video: "動画を保存", cancel: "キャンセル", empty: "この期間の記録はありません。",
   privacy: "プライバシー", terms: "利用規約", start: "始める", importTitle: "アクティビティを読み込む", choose: "ZIP、CSV、XML を選択",
   connect: "Google Health と連携", loading: "アクティビティを読み込み中…", data: "データソース", leave: "終了", trend: "歩数の推移",
+  moreOptions: "その他のオプション",
   section: "Fit Wrapped でできること", more: "詳しく見る", monthlies: "月ごと・年ごとの振り返り", workoutHistory: "ワークアウト履歴",
-  desc1: "よく動いた日や連続達成記録、節目の瞬間を振り返ろう。", desc2: "概要でこれまでの達成記録を確認しよう。",
-  desc3: "非公開のチャレンジで最大10人の友達と競い合おう。", desc4: "日付と種目ごとにまとまったワークアウトを確認しよう。",
+  desc1: "よく動いた日や連続達成記録、節目の瞬間を振り返ろう。", desc2: `「${overview}」でこれまでの達成記録を確認しよう。`,
+  desc3: "日付と種目ごとにまとまったワークアウトを確認しよう。",
   running: "ランニング", walking: "ウォーキング", cycling: "サイクリング", swimming: "水泳", strength: "筋力トレーニング",
   style1: "連続達成の達人", style2: "週末アスリート", style3: "長距離のエース", style4: "瞬発力タイプ", style5: "コツコツ歩く派",
-  step1: "Google Health と連携するか、アクティビティのファイルを読み込みます。", step2: "週、月、年のいずれかを選びます。",
-  step3: "振り返りを再生したり、カードを作ったり、友達と競ったりしよう。", joined: "チャレンジに招待されています。アカウントを連携するか、アクティビティを読み込んで参加しましょう。",
+  step1: "Google Health と連携するか、アクティビティのファイルを読み込みます。", step2: `「${overview}」で週、月、年のいずれかを選びます。`,
+  step3: "振り返りを再生して、カードを自由に編集・シェアできます。",
   googleInfo: "今年の1月1日から今日までの歩数、距離、運動時間、消費エネルギー、ワークアウトの読み取りのみをリクエストします。サーバーにアクティビティ履歴は保存しません。",
   sessionInfo: "共用端末ではチェックを外すとこのタブ限定になります。読み込みに成功すると保存済みのコピーが置き換わります。「プライバシー」で削除できます。",
   healthRequired: "すでに Google Fit をお使いでも、Fit Wrapped でアクティビティを自動で読み込むには Google Health のプロフィールが必要です。",
@@ -45,5 +48,5 @@ export const ja: Copy = {
   appleFile: "ヘルスケアでプロフィールを開き、「すべてのヘルスケアデータを書き出す」をタップします。ZIP ファイルまたは export.xml を選んでください。",
   local: "ファイルはこのブラウザ内で読み込まれ、アップロードされることはありません。",
   range: "期間",
-  bestMonth: "最も活発だった月", day10: "1万歩を達成した日数", leaderboard: "友達と競う",
+  bestMonth: "最も活発だった月", day10: "1万歩を達成した日数",
 };

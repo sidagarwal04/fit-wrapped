@@ -2,7 +2,7 @@
 
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type ReactElement } from "react";
 import { ChevronLeft, ChevronRight, Download, Film, Palette, Pause, Play, RotateCcw, Volume2, VolumeX, X } from "lucide-react";
-import { drawStoryFrame, saveImage, saveVideo, storyContext, storyLabel, type Design, type StoryCard, type MatchupCard } from "../lib/artwork";
+import { drawStoryFrame, saveImage, saveVideo, storyContext, storyLabel, type Design, type StoryCard } from "../lib/artwork";
 import type { Copy } from "../lib/copy";
 import { storyDeck } from "../lib/story-invite";
 import { createStoryMusic, slideDurationMs } from "../lib/story-music";
@@ -33,10 +33,9 @@ function Music({ running }: { running: boolean }) {
   </button>;
 }
 
-type StoryProps = { t: Copy; close: () => void } & (
-  | { cards: StoryCard[]; demoActions?: never; applyDesign: (design?: Design) => void }
-  | { cards: StoryCard[]; demoActions: ReactElement; applyDesign?: never }
-  | { cards: MatchupCard[]; demoActions?: never; applyDesign?: never }
+type StoryProps = { cards: StoryCard[]; t: Copy; close: () => void } & (
+  | { demoActions?: never; applyDesign: (design?: Design) => void }
+  | { demoActions: ReactElement; applyDesign?: never }
 );
 
 export default function Story({ cards: source, t, close, demoActions, applyDesign }: StoryProps) {

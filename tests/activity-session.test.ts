@@ -30,13 +30,13 @@ test("reload restores only imported activity and the current dashboard tab until
     const {data,reload} = tabStorage();
     data.set("unrelated","keep");
     const days = account.days.map(day => ({...day, privateNote: "omit"}));
-    reload().save({...account,source,days,invite:"omit"});
+    reload().save({...account,source,days});
     assert.equal([...data.values()].join("").includes("omit"),false);
     assert.deepEqual(reload().restore(url()), {
-      activity: {source,days:account.days}, tab:"workouts", invite:undefined, callback:false, remembered:false,
+      activity: {source,days:account.days}, tab:"workouts", callback:false, remembered:false,
     });
-    reload().selectTab("matchups");
-    assert.equal(reload().restore(url()).tab,"matchups");
+    reload().selectTab("overview");
+    assert.equal(reload().restore(url()).tab,"overview");
     reload().clear();
     assert.equal(reload().restore(url()).activity,undefined);
     assert.deepEqual([...data],[["unrelated","keep"]]);
@@ -68,44 +68,62 @@ test("dismissed Google recovery is resumable without another callback, and merge
   assert.equal(data.size,0);
 });
 
-test("shortcuts and invitations override the remembered tab without replacing activity", () => {
+test("valid shortcuts take precedence and retired invitation links have no effect", () => {
   const {reload} = tabStorage();
+  assert.deepEqual(reload().restore(url("?invite=sample")), {
+    callback:false, tab:"overview", activity:undefined, remembered:false,
+  });
   reload().save(account);
   assert.equal(reload().restore(url("?view=overview")).tab,"overview");
   const entry = reload().restore(url("?view=workouts&invite=sample"));
-  assert.equal(entry.tab,"matchups");
-  assert.equal(entry.invite,"sample");
+  assert.equal(entry.tab,"workouts");
   assert.deepEqual(entry.activity?.days,account.days);
-  assert.equal(reload().restore(url()).invite,undefined);
+  assert.deepEqual(reload().restore(url("?invite=sample")),entry);
 });
 
-test("retired shortcuts and saved tabs fall back to Overview without losing activity", () => {
+test("retired shortcuts and tab-only sessions fall back to My Fit Wrapped without losing activity", () => {
   const {data,reload} = tabStorage();
-  assert.equal(reload().restore(url("?view=goals")).tab,"overview");
-  for (const shortcut of ["?view=goals",""]) {
-    reload().save(account);
-    if (!shortcut) data.set("fit-tab","goals");
-    const entry = reload().restore(url(shortcut));
-    assert.equal(entry.tab,"overview");
-    assert.deepEqual(entry.activity,{source:account.source,days:account.days});
-    assert.equal(data.get("fit-tab"),"overview");
+  data.set("unrelated","keep");
+  for (const retired of ["goals","matchups"]) {
+    for (const shortcut of [`?view=${retired}&invite=sample`,""]) {
+      reload().save(account);
+      if (!shortcut) data.set("fit-tab",retired);
+      const entry = reload().restore(url(shortcut));
+      assert.equal(entry.tab,"overview");
+      assert.deepEqual(entry.activity,{source:account.source,days:account.days});
+      assert.equal(data.get("fit-tab"),"overview");
+      assert.equal(data.get("unrelated"),"keep");
+    }
   }
-  assert.equal(reload().restore(url("?view=goals&invite=sample")).tab,"matchups");
-  data.set("fit-destination","goals");
-  assert.equal(reload().restore(url("#connected")).tab,"overview");
+});
+
+test("an incomplete account restore leaves the previous device copy isolated and intact", () => {
+  const tab = tabStorage(), device = tabStorage();
+  const session = () => createActivitySession(() => tab.store, () => device.store);
+  session().save({ ...account, source: "Google Health + Takeout" });
+  const saved = device.data.get(savedActivityKey);
+  const login = session();
+  login.restore(url("#connected"));
+  const fresh = { ...account, days: [{ date, steps: 81 }] };
+  assert.equal(login.save(fresh, false, true), "tab");
+  assert.deepEqual(session().restore(url()).activity?.days, fresh.days);
+  assert.ok(saved);
+  assert.equal(device.data.get(savedActivityKey), saved);
 });
 
 test("a new Google connection drops the old activity and consumes its return destination once", () => {
   const {reload,data} = tabStorage();
   reload().save(account);
-  reload().beginGoogle("matchups","sample");
+  reload().beginGoogle("workouts");
   assert.equal(reload().restore(url()).activity,undefined);
   assert.deepEqual(reload().restore(url("#connected")), {
-    callback:true, invite:"sample", tab:"matchups", activity:undefined, remembered:false,
+    callback:true, tab:"workouts", activity:undefined, remembered:false,
   });
   assert.equal(data.size,0);
-  reload().beginGoogle("workouts");
-  assert.equal(reload().restore(url("#connected")).tab,"workouts");
+  data.set("fit-destination","matchups");
+  data.set("fit-invite","sample");
+  assert.equal(reload().restore(url("#connected")).tab,"overview");
+  assert.equal(data.size,0);
   for (const hash of ["#connected","#error=permission"]) {
     reload().save(account);
     const entry = reload().restore(url(hash));
@@ -117,7 +135,7 @@ test("a new Google connection drops the old activity and consumes its return des
 
 test("empty dashboards, demo and malformed snapshots cannot populate the dashboard", () => {
   const {reload,data} = tabStorage();
-  reload().save({...account,source:"Local",days:[]});
+  reload().save({...account,days:[]});
   reload().save({...account,source:"Demo"} as unknown as Account);
   assert.equal(data.size,0);
   for (const invalid of [
@@ -161,7 +179,7 @@ test("file imports reopen in a fresh tab without duplicating activity or persist
     const {device,open} = browser();
     const tab = tabStorage();
     const days = file.days.map(day => ({...day, token:"omit", photo:"omit"}));
-    assert.equal(open(tab).save({...file,source,days,invite:"omit"}),"saved");
+    assert.equal(open(tab).save({...file,source,days}),"saved");
     assert.deepEqual([...tab.data],[["fit-tab","workouts"]]);
     assert.deepEqual(JSON.parse(device.data.get(savedActivityKey)!),{source,days:file.days});
     assert.equal(open(tab).restore(url()).tab,"workouts");
@@ -169,9 +187,11 @@ test("file imports reopen in a fresh tab without duplicating activity or persist
     assert.equal(entry.remembered,true);
     assert.equal(entry.tab,"overview");
     assert.deepEqual(entry.activity,{source,days:file.days});
-    const invited = open().restore(url("?invite=sample"));
-    assert.equal(invited.tab,"matchups");
-    assert.equal(invited.invite,"sample");
+    const snapshot = device.data.get(savedActivityKey);
+    tab.data.set("fit-tab","matchups");
+    assert.deepEqual(open(tab).restore(url()),entry);
+    assert.equal(tab.data.get("fit-tab"),"overview");
+    assert.equal(device.data.get(savedActivityKey),snapshot);
     assert.equal(browser().open().restore(url()).activity,undefined);
   }
 });

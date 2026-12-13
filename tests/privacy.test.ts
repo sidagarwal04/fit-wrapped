@@ -29,9 +29,11 @@ test("both Privacy views cover data handling and link directly to Google control
     for (const onClear of [undefined, () => {}]) {
       const html = renderToStaticMarkup(createElement(Privacy, { locale, onClear }));
       for (const text of [t.saved, t.refresh, t.limits, t.local, t.sharing, t.google, t.signIn,
-        t.revoke, t.policy, t.members, t.retention, t.cookie, t.legacy]) {
+        t.revoke, t.policy, t.legacy]) {
         assert.ok(text && html.includes(text), `${locale}: ${text}`);
       }
+      assert.ok(!("matchups" in t),locale);
+      assert.doesNotMatch(html, /matchups?|challenges?|submitted scores/i);
       assert.match(html, /href="https:\/\/myaccount.google.com\/connections"/);
       assert.match(html, /href="https:\/\/developers.google.com\/terms\/api-services-user-data-policy"/);
     }
@@ -49,6 +51,11 @@ test("the remember choice, saved status, warnings and explicit upgrade are local
     }
     const upgrade = renderToStaticMarkup(createElement(Privacy, {locale, retention:"tab", onClear() {}, onRemember() {}}));
     assert.ok(upgrade.includes(t.remember) && upgrade.includes(t.status.tab),locale);
+    const combined = renderToStaticMarkup(createElement(Privacy, {
+      locale, source:"Google Health + Takeout", retention:"tab", onClear() {}, onRemember() {},
+    }));
+    assert.ok(combined.includes(copy(locale).data) && combined.includes("Google Health + Takeout"),locale);
+    assert.ok(combined.includes(t.combined) && combined.includes(t.status.tab) && combined.includes(t.clear),locale);
     const restored = renderToStaticMarkup(createElement(Privacy, {locale, retention:"saved", onClear() {}}));
     assert.ok(restored.includes(t.status.saved) && restored.includes(t.clear) && !restored.includes(t.remember),locale);
     if (locale !== "en") {

@@ -8,7 +8,7 @@ const tabKey = "fit-tab";
 const fields = ["source","days","date","steps","missingSteps","meters","minutes","kcal","workouts","type","time"];
 
 function isTab(value: unknown): value is Tab {
-  return value === "overview" || value === "workouts" || value === "matchups";
+  return value === "overview" || value === "workouts";
 }
 
 export function fileSource(source: unknown) {
@@ -72,10 +72,9 @@ export function createActivitySession(storage: () => Store, device?: () => Store
     } catch { return false; }
   }
 
-  function beginGoogle(tab: Tab, invite?: string) {
+  function beginGoogle(tab: Tab) {
     clearTab();
     try {
-      if (invite) storage().setItem("fit-invite",invite);
       storage().setItem("fit-destination",tab);
     } catch { /* Sign-in still works without a return destination. */ }
   }
@@ -85,7 +84,7 @@ export function createActivitySession(storage: () => Store, device?: () => Store
     try { storage().setItem(tabKey,tab); } catch { /* Keep the in-memory tab. */ }
   }
 
-  function save({source,days,tab}: Account, remember = true): Retention | undefined {
+  function save({source,days,tab}: Account, remember = true, preserveSaved = false): Retention | undefined {
     if (!validActivity({source,days},false)) return;
     // An import may have been reading for a while. Don't resurrect a recap
     // another tab has since forgotten, or overwrite its replacement.
@@ -104,7 +103,9 @@ export function createActivitySession(storage: () => Store, device?: () => Store
     }
     // Commit a replacement only after parsing succeeds. A successful Google
     // connection always starts fresh, never merging with a previous account.
-    try { device?.().removeItem(savedActivityKey); }
+    // An incomplete account restore may show fresh Health in the tab, but
+    // must not destroy the only device copy of a previous file import.
+    try { if (!preserveSaved) device?.().removeItem(savedActivityKey); }
     catch { removalFailed = !!saved; }
     saved = null;
     try {
@@ -134,25 +135,23 @@ export function createActivitySession(storage: () => Store, device?: () => Store
     saved = null;
     removalFailed = false;
     const callback = url.hash === "#connected" || url.hash.startsWith("#error=");
-    let invite = url.searchParams.get("invite") || undefined;
     let view = url.searchParams.get("view");
     let activity: Activity | undefined;
     if (callback) {
       try {
-        invite = storage().getItem("fit-invite") || undefined;
         view = storage().getItem("fit-destination");
       } catch { /* No saved destination. */ }
       clearTab();
     } else {
       // Legacy snapshots and opt-outs remain private to their original tab.
       activity = readActivity(storage,activityKey) ?? (device && readActivity(device,savedActivityKey));
-      if (activity && !invite && !view) {
-        try { view = storage().getItem(tabKey); } catch { /* Default to Overview. */ }
+      if (activity && !view) {
+        try { view = storage().getItem(tabKey); } catch { /* Use the default tab. */ }
       }
     }
-    const tab: Tab = invite ? "matchups" : isTab(view) ? view : "overview";
+    const tab: Tab = isTab(view) ? view : "overview";
     if (activity) selectTab(tab);
-    return {callback,invite,tab,activity,remembered:!!saved};
+    return {callback,tab,activity,remembered:!!saved};
   }
 
   return {clear,beginGoogle,save,selectTab,restore,isCurrent,get removalFailed() { return removalFailed; }};

@@ -1,11 +1,13 @@
 import type { Copy } from "../copy";
 
+const overview = "Můj Fit Wrapped";
+
 export const cs: Copy = {
   how: "Jak to funguje", features: "Funkce", faq: "Časté dotazy", demo: "Vyzkoušet ukázku", sample: "Ukázka",
   review: "Ohlédnutí za rokem 2026", line1: "Tvůj rok", line2: "v pohybu.",
   lead: "Proměň své kroky, tréninky a osobní rekordy v příběh, který můžeš sdílet.",
   google: "Pokračovat přes Google", upload: "Importovat data", note: "Tvoje data jsou soukromá. Jen ty rozhoduješ, co sdílet.",
-  overview: "Přehled", workouts: "Tréninky", matchups: "Výzvy", stories: "Příběhy",
+  overview, workouts: "Tréninky", stories: "Příběhy",
   achievements: "Úspěchy", noAchievements: "V zaznamenaných aktivitách za toto období zatím nemáš žádné milníky.",
   millionClub: "Klub milionu kroků", stepClub: "Klub {n} kroků", longestStreak: "Nejdelší série 10 tisíc kroků",
   marathonEquivalent: "Délka maratonu", halfEquivalent: "Délka půlmaratonu", raceEquivalent: "Délka závodu",
@@ -18,13 +20,14 @@ export const cs: Copy = {
   design: "Přizpůsobit", image: "Uložit obrázek", video: "Uložit video", cancel: "Zrušit", empty: "V tomto období není žádná aktivita.",
   privacy: "Soukromí", terms: "Podmínky", start: "Začít", importTitle: "Importuj své aktivity", choose: "Vybrat ZIP, CSV nebo XML",
   connect: "Propojit s Google Health", loading: "Načítání aktivit…", data: "Zdroj dat", leave: "Odejít", trend: "Vývoj počtu kroků",
+  moreOptions: "Další možnosti",
   section: "Objev Fit Wrapped", more: "Zjistit víc", monthlies: "Měsíční a roční souhrny", workoutHistory: "Historie tréninků",
-  desc1: "Připomeň si své nejaktivnější dny, série a milníky.", desc2: "Podívej se v přehledu na dosažené milníky.",
-  desc3: "Poměř síly až s 10 přáteli v soukromé výzvě.", desc4: "Prohlédni si tréninky seskupené podle dne a druhu aktivity.",
+  desc1: "Připomeň si své nejaktivnější dny, série a milníky.", desc2: `Na kartě ${overview} najdeš dosažené milníky.`,
+  desc3: "Prohlédni si tréninky seskupené podle dne a druhu aktivity.",
   running: "Běh", walking: "Chůze", cycling: "Cyklistika", swimming: "Plavání", strength: "Posilování",
   style1: "Mistr sérií", style2: "Víkendový bojovník", style3: "Král dlouhých tratí", style4: "Sprinter", style5: "Vytrvalý chodec",
-  step1: "Propoj Google Health nebo importuj soubor s aktivitami.", step2: "Vyber týden, měsíc nebo rok.",
-  step3: "Přehraj si souhrn, uprav kartu nebo vyzvi přátele.", joined: "Máš pozvánku do výzvy. Pro účast propoj účet nebo importuj své aktivity.",
+  step1: "Propoj Google Health nebo importuj soubor s aktivitami.", step2: `Na kartě ${overview} vyber týden, měsíc nebo rok.`,
+  step3: "Přehraj si souhrn, uprav kartu a pokud chceš, sdílej ji.",
   googleInfo: "Žádáme jen o čtení údajů o krocích, vzdálenosti, čase v pohybu, vydané energii a trénincích od 1. ledna tohoto roku do dneška. Náš server historii aktivit neukládá.",
   sessionInfo: "Sdílené zařízení? Zruš zaškrtnutí a ponech data jen na této kartě. Úspěšný import nahradí uloženou kopii. Vymažeš ji v části Soukromí.",
   healthRequired: "I když už používáš Google Fit, Fit Wrapped potřebuje k automatickému importu aktivit profil Google Health.",
@@ -45,5 +48,5 @@ export const cs: Copy = {
   appleFile: "V aplikaci Zdraví otevři svůj profil a zvol Exportovat veškerá zdravotní data. Vyber archiv ZIP nebo soubor export.xml.",
   local: "Soubory se čtou jen v tomto prohlížeči a nikdy se neodesílají na server.",
   range: "Období",
-  bestMonth: "Nejlepší měsíc", day10: "Dny s 10 000 kroky", leaderboard: "Vyzvat přátele",
+  bestMonth: "Nejlepší měsíc", day10: "Dny s 10 000 kroky",
 };

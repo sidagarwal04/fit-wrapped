@@ -28,12 +28,19 @@ export function coverageGap(source: Source, days: Day[], today = localToday()): 
 
 // A day is the unit of recovery. Keep the whole existing record on overlap,
 // including workouts and genuine zeroes, even across successive ZIP imports.
-export function mergeFitDays(existing: Day[], imported: Day[], today = localToday()) {
-  const days = new Map(existing.map(day => [day.date, day]));
-  const before = days.size;
+export function fitAdditions(existing: Day[], imported: Day[], today = localToday()) {
+  const dates = new Set(existing.map(day => day.date));
+  const added: Day[] = [];
   for (const day of imported) {
-    if (!days.has(day.date) && yearToDate(day.date, today)) days.set(day.date, day);
+    if (dates.has(day.date) || !yearToDate(day.date, today)) continue;
+    dates.add(day.date);
+    added.push(day);
   }
-  if (days.size === before) return;
-  return [...days.values()].sort((a, b) => a.date.localeCompare(b.date));
+  return added;
+}
+
+export function mergeFitDays(existing: Day[], imported: Day[], today = localToday()) {
+  const additions = fitAdditions(existing, imported, today);
+  if (!additions.length) return;
+  return [...existing, ...additions].sort((a, b) => a.date.localeCompare(b.date));
 }

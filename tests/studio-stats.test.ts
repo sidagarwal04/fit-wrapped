@@ -16,7 +16,7 @@ test("Studio keeps the artwork stats without a selection field in any layout", a
   }
   for (const layout of ["Story", "Poster", "Race bib", "Receipt"] as const) {
     const html = renderToStaticMarkup(createElement(Studio, {
-      storyLabel: "Stories", close() {},
+      storyLabel: "Stories", applyDesign() {}, close() {},
       card: {
         scene: { kind: "steps" }, eyebrow: "2026", title: "42,000", subtitle: "Steps",
         stats: [{ label: "Daily average", value: "6,000" }, { label: "Distance", value: "30 km" }],
@@ -24,6 +24,8 @@ test("Studio keeps the artwork stats without a selection field in any layout", a
       },
     }));
     assert.doesNotMatch(html, /Stats to show|type="checkbox"/, layout);
+    assert.match(html, /Poster/);
+    assert.match(html, /Apply to all slides|Restore original slides/);
     assert.match(html, /<canvas[^>]*Daily average: 6,000\. Distance: 30 km/, layout);
   }
 });

@@ -1,12 +1,11 @@
-import { CirclePlay, Dumbbell, Trophy, Users } from "lucide-react";
+import { CirclePlay, Dumbbell, Trophy } from "lucide-react";
 import type { Copy } from "../lib/copy";
 
 export default function Features({ t }: { t: Copy }) {
   const features = [
     { icon: CirclePlay, title: t.monthlies, body: t.desc1 },
     { icon: Trophy, title: t.achievements, body: t.desc2 },
-    { icon: Users, title: t.matchups, body: t.desc3 },
-    { icon: Dumbbell, title: t.workoutHistory, body: t.desc4 },
+    { icon: Dumbbell, title: t.workoutHistory, body: t.desc3 },
   ];
   return <section id="features">
     <h2>{t.section}</h2>

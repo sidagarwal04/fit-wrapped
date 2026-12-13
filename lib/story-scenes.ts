@@ -1,4 +1,4 @@
-import type { ArtCard } from "./artwork";
+import type { StoryCard } from "./artwork";
 import type { Recap } from "./recap";
 import { drawInviteCode, inviteHost } from "./story-invite";
 
@@ -85,13 +85,13 @@ function brandIcon(c: C, x: number, y: number, scale = 1) {
   c.restore();
 }
 
-function header(c: C, color: string, card: ArtCard) {
+function header(c: C, color: string, card: StoryCard) {
   brandIcon(c, 64, 56);
   label(c, "Fit Wrapped", 95, 45, color, 285, 158, 800, "left");
   if (card.demoLabel) label(c, card.demoLabel, 95, 41, color, 535, 470, 650, "left");
 }
 
-function heroHeading(c: C, card: ArtCard, headerColor: string, y: number, color = headerColor, width = 940) {
+function heroHeading(c: C, card: StoryCard, headerColor: string, y: number, color = headerColor, width = 940) {
   header(c, headerColor, card);
   label(c, card.eyebrow, y, 68, color, width, 540, 750);
 }
@@ -103,7 +103,7 @@ function heroTitle(c: C, value: string, y: number, size: number, color: string, 
   label(c, value, y, Math.max(80, Math.min(size, fit)), color, width);
 }
 
-function stats(c: C, card: ArtCard, y: number, color: string, accent = color) {
+function stats(c: C, card: StoryCard, y: number, color: string, accent = color) {
   if (!card.stats.length) return;
   const width = 950 / card.stats.length;
   card.stats.forEach(({ value, label: name }, i) => {
@@ -139,7 +139,7 @@ function confetti(c: C, p: number, colors: string[], edgesOnly = false) {
   }
 }
 
-function steps(c: C, card: ArtCard, p: number) {
+function steps(c: C, card: StoryCard, p: number) {
   box(c, gradient(c, 0, 1920, "#243cff", "#455dff", "#1919a4"), 0, 0, 1080, 1920);
   header(c, paper, card);
   if (card.displayName) label(c, card.displayName, 200, 52, paper, 810, 540, 700);
@@ -186,7 +186,7 @@ function steps(c: C, card: ArtCard, p: number) {
   stats(c, card, 1670, paper, lime);
 }
 
-function distance(c: C, card: ArtCard, p: number) {
+function distance(c: C, card: StoryCard, p: number) {
   box(c, gradient(c, 0, 1160, "#140f42", "#52209c", "#e74598", "#ff964d"), 0, 0, 1080, 1920);
   for (let i = 1; i <= 66; i++) {
     const x = i * 233 % 1080, y = i * 167 % 850;
@@ -233,7 +233,7 @@ function distance(c: C, card: ArtCard, p: number) {
   stats(c, card, 1687, paper, "#ffce8b");
 }
 
-function best(c: C, card: ArtCard, p: number) {
+function best(c: C, card: StoryCard, p: number) {
   box(c, "#ffcb1a", 0, 0, 1080, 1920);
   star(c, "#ffdf54", 540, 680, 1620, 29, .12, .16*p);
   confetti(c, p, ["#ff6c4e", "#623aff", paper, "#12b58e"]);
@@ -268,7 +268,7 @@ function best(c: C, card: ArtCard, p: number) {
   stats(c, card, 1680, black, "#6336ca");
 }
 
-function month(c: C, card: ArtCard, scene: Extract<Scene,{kind:"month"}>, p: number) {
+function month(c: C, card: StoryCard, scene: Extract<Scene,{kind:"month"}>, p: number) {
   box(c, "#ff93c4", 0, 0, 1080, 1920);
   for (let i = -2; i < 13; i++) {
     c.save();
@@ -310,7 +310,7 @@ function month(c: C, card: ArtCard, scene: Extract<Scene,{kind:"month"}>, p: num
   ribbon(c, 1675, .055, "#6024bc", paper, card.subtitle);
 }
 
-function weekday(c: C, card: ArtCard, scene: Extract<Scene,{kind:"weekday"}>, p: number) {
+function weekday(c: C, card: StoryCard, scene: Extract<Scene,{kind:"weekday"}>, p: number) {
   const mint = "#67ffc7";
   box(c, "#081925", 0, 0, 1080, 1920);
   heroHeading(c, card, mint, 216, paper);
@@ -339,7 +339,7 @@ function weekday(c: C, card: ArtCard, scene: Extract<Scene,{kind:"weekday"}>, p:
   stats(c, card, 1680, paper, mint);
 }
 
-function streak(c: C, card: ArtCard, p: number) {
+function streak(c: C, card: StoryCard, p: number) {
   box(c, gradient(c, 0, 1920, "#1a1026","#5b1223","#ee3918"), 0,0,1080,1920);
   header(c, paper, card);
   for (let i=0;i<60;i++) {
@@ -371,7 +371,7 @@ function streak(c: C, card: ArtCard, p: number) {
   stats(c, card, 1660, paper, "#ff9955");
 }
 
-function workouts(c: C, card: ArtCard, p: number) {
+function workouts(c: C, card: StoryCard, p: number) {
   box(c, "#bc98ff",0,0,1080,1920);
   c.save();
   c.beginPath();
@@ -414,7 +414,7 @@ function workouts(c: C, card: ArtCard, p: number) {
   stats(c,card,1644,black);
 }
 
-function time(c: C, card: ArtCard, p: number) {
+function time(c: C, card: StoryCard, p: number) {
   box(c, lime,0,0,1080,1920);
   header(c,black,card);
   label(c,card.subtitle.toUpperCase(),290,102,black);
@@ -451,7 +451,7 @@ function time(c: C, card: ArtCard, p: number) {
   stats(c,card,1660,black);
 }
 
-function energy(c: C, card: ArtCard, p: number) {
+function energy(c: C, card: StoryCard, p: number) {
   box(c,gradient(c,0,1920,"#241250","#6819cf","#151246"),0,0,1080,1920);
   header(c,paper,card);
   for (let i=0;i<19;i++) {
@@ -473,7 +473,7 @@ function energy(c: C, card: ArtCard, p: number) {
   label(c,card.subtitle,1666,89,gold);
 }
 
-function style(c: C, card: ArtCard, scene: Extract<Scene,{kind:"style"}>, p: number) {
+function style(c: C, card: StoryCard, scene: Extract<Scene,{kind:"style"}>, p: number) {
   const foil = gradient(c,0,1920,"#9490ff","#96fff6","#fbe3fc","#ff95ce","#a394fa");
   box(c,foil,0,0,1080,1920);
   c.save();
@@ -533,7 +533,7 @@ function style(c: C, card: ArtCard, scene: Extract<Scene,{kind:"style"}>, p: num
   stats(c,card,1680,black);
 }
 
-function summary(c: C, card: ArtCard, p: number) {
+function summary(c: C, card: StoryCard, p: number) {
   box(c,black,0,0,1080,1920);
   c.save();
   c.beginPath();
@@ -564,7 +564,7 @@ function summary(c: C, card: ArtCard, p: number) {
   }
 }
 
-function invite(c: C, card: ArtCard) {
+function invite(c: C, card: StoryCard) {
   box(c,gradient(c,0,1920,"#2726ba","#4b53ff","#201466"),0,0,1080,1920);
   star(c,"#ffffff12",540,1068,1210,24,.32);
   star(c,pink,191,205,96,8,.52,.18);
@@ -589,7 +589,7 @@ function invite(c: C, card: ArtCard) {
 }
 
 /** Draw at a normalized time. The player, still image and video share the same coordinates. */
-export function drawScene(c: C, card: ArtCard, scene: Scene, progress: number) {
+export function drawScene(c: C, card: StoryCard, scene: Scene, progress: number) {
   c.save();
   c.lineCap = "round";
   c.lineJoin = "round";

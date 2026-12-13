@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Check, CircleGauge, Download, ImagePlus, Layers, ReceiptText, RotateCcw, Share2, Sparkles, Ticket, X } from "lucide-react";
-import { downloadFile, palette, renderImage, storyLabel as describeCard, type ArtCard, type Design } from "../lib/artwork";
+import { downloadFile, palette, renderImage, storyLabel as describeCard, type StoryCard, type Design } from "../lib/artwork";
 import { studioLabels } from "./studioLabels";
 import styles from "./studio.module.css";
 
@@ -12,17 +12,17 @@ const layouts = [
   { name: "Receipt", Icon: ReceiptText },
 ] as const;
 
-type Preview = { card: ArtCard; design: Design; file: File; shareable: boolean };
+type Preview = { card: StoryCard; design: Design; file: File; shareable: boolean };
 
 export default function Studio({ card, storyLabel, applyDesign, close }: {
-  card: ArtCard; storyLabel?: string; applyDesign?: (design?: Design) => void; close: () => void;
+  card: StoryCard; storyLabel: string; applyDesign: (design?: Design) => void; close: () => void;
 }) {
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   const [labels, setLabels] = useState(() => studioLabels("en"));
-  const [design, setDesign] = useState<Design>(card.design ?? { layout: storyLabel ? "Story" : "Poster", tone: palette[0] });
+  const [design, setDesign] = useState<Design>(card.design ?? { layout: "Story", tone: palette[0] });
   const [preview, setPreview] = useState<Preview>();
   const [message, setMessage] = useState("");
   const [loadingPhoto, setLoadingPhoto] = useState(false);
@@ -129,11 +129,11 @@ export default function Studio({ card, storyLabel, applyDesign, close }: {
           <fieldset>
             <legend>{labels.layout}</legend>
             <div className={styles.layouts}>
-              {storyLabel && <label style={{ gridColumn: "1 / -1" }}>
+              <label style={{ gridColumn: "1 / -1" }}>
                 <input type="radio" name={`${id}-layout`} checked={design.layout === "Story"}
                   onChange={() => setDesign(previous => ({ ...previous, layout: "Story" }))} />
                 <span style={{ flexDirection: "row", minHeight: 48 }}><Sparkles size={20}/>{storyLabel}</span>
-              </label>}
+              </label>
               {layouts.map(({ name, Icon }, i) => (
                 <label key={name}>
                   <input type="radio" name={`${id}-layout`} checked={design.layout === name}
@@ -178,7 +178,7 @@ export default function Studio({ card, storyLabel, applyDesign, close }: {
           </>}
         </div>
         <div className={styles.export}>
-          {applyDesign && <button type="button" className={styles.apply}
+          <button type="button" className={styles.apply}
             disabled={!ready || (original && !card.design)}
             onClick={() => {
               applyDesign(restore ? undefined : design);
@@ -186,7 +186,7 @@ export default function Studio({ card, storyLabel, applyDesign, close }: {
             }}>
             {restore ? <><RotateCcw size={18} aria-hidden="true" /> {labels.restore}</> :
               <><Layers size={18} aria-hidden="true" /> {labels.apply}</>}
-          </button>}
+          </button>
           <div className={styles.actions}>
             <button type="button" disabled={!ready} onClick={download}>
               <Download size={18} aria-hidden="true" /> {labels.download}

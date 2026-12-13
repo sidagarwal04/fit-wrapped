@@ -1,11 +1,13 @@
 import type { Copy } from "../copy";
 
+const overview = "내 Fit Wrapped";
+
 export const ko: Copy = {
   how: "이용 방법", features: "기능", faq: "자주 묻는 질문", demo: "데모 체험하기", sample: "데모",
   review: "2026년 돌아보기", line1: "움직임으로", line2: "채운 한 해.",
   lead: "걸음 수와 운동 기록, 개인 최고 기록을 하나의 이야기로 만들어 공유해 보세요.",
   google: "Google로 계속하기", upload: "데이터 가져오기", note: "내 데이터는 비공개예요. 공유할 내용은 직접 선택하세요.",
-  overview: "개요", workouts: "운동", matchups: "챌린지", stories: "스토리",
+  overview, workouts: "운동", stories: "스토리",
   achievements: "성취 기록", noAchievements: "이 기간에 기록된 활동에는 아직 달성한 이정표가 없어요.",
   millionClub: "백만 걸음 클럽", stepClub: "{n}걸음 클럽", longestStreak: "최장 만 보 연속 기록",
   marathonEquivalent: "마라톤 거리 환산", halfEquivalent: "하프 마라톤 거리 환산", raceEquivalent: "레이스 거리 환산",
@@ -18,13 +20,14 @@ export const ko: Copy = {
   design: "꾸미기", image: "이미지 저장", video: "동영상 저장", cancel: "취소", empty: "이 기간에는 활동 기록이 없어요.",
   privacy: "개인정보 처리방침", terms: "이용약관", start: "시작하기", importTitle: "활동 가져오기", choose: "ZIP, CSV 또는 XML 선택",
   connect: "Google Health 연결", loading: "활동 기록을 읽는 중…", data: "데이터 출처", leave: "나가기", trend: "걸음 수 추이",
+  moreOptions: "추가 옵션",
   section: "Fit Wrapped 둘러보기", more: "자세히 보기", monthlies: "월별·연도별 돌아보기", workoutHistory: "운동 기록",
-  desc1: "가장 활발했던 날과 연속 달성 기록, 뜻깊은 순간을 돌아보세요.", desc2: "개요에서 지금까지 달성한 기록을 확인하세요.",
-  desc3: "비공개 챌린지에서 친구 최대 10명과 겨뤄 보세요.", desc4: "날짜와 운동 종류별로 묶은 기록을 확인해 보세요.",
+  desc1: "가장 활발했던 날과 연속 달성 기록, 뜻깊은 순간을 돌아보세요.", desc2: `‘${overview}’에서 지금까지 달성한 기록을 확인하세요.`,
+  desc3: "날짜와 운동 종류별로 묶은 기록을 확인해 보세요.",
   running: "달리기", walking: "걷기", cycling: "자전거 타기", swimming: "수영", strength: "근력 운동",
   style1: "연속 달성의 달인", style2: "주말 운동왕", style3: "장거리의 강자", style4: "폭발적인 스프린터", style5: "꾸준한 걷기 고수",
-  step1: "Google Health를 연결하거나 활동 파일을 가져오세요.", step2: "한 주, 한 달, 한 해 중 하나를 선택하세요.",
-  step3: "내 기록을 돌아보고 카드를 꾸미거나 친구에게 도전해 보세요.", joined: "챌린지 초대가 도착했어요. 참여하려면 계정을 연결하거나 활동 기록을 가져오세요.",
+  step1: "Google Health를 연결하거나 활동 파일을 가져오세요.", step2: `‘${overview}’에서 한 주, 한 달, 한 해 중 하나를 선택하세요.`,
+  step3: "내 기록을 돌아보고 카드를 꾸민 뒤 원하면 공유해 보세요.",
   googleInfo: "올해 1월 1일부터 오늘까지의 걸음 수, 거리, 활동 시간, 에너지 소모량, 운동 기록에 대한 읽기 전용 권한을 요청해요. 활동 기록은 서버에 저장하지 않아요.",
   sessionInfo: "공용 기기라면 체크를 해제해 이 탭에서만 사용하세요. 가져오기에 성공하면 저장된 사본이 교체돼요. 개인정보 처리방침에서 지울 수 있어요.",
   healthRequired: "이미 Google Fit을 사용하고 있어도 Fit Wrapped에서 활동 기록을 자동으로 가져오려면 Google Health 프로필이 필요해요.",
@@ -45,5 +48,5 @@ export const ko: Copy = {
   appleFile: "건강 앱에서 프로필을 열고 ‘모든 건강 데이터 내보내기’를 탭하세요. ZIP 파일 또는 export.xml을 선택하세요.",
   local: "파일은 이 브라우저에서만 읽으며 업로드되지 않아요.",
   range: "기간",
-  bestMonth: "최고의 달", day10: "만 보 달성 일수", leaderboard: "친구에게 도전하기",
+  bestMonth: "최고의 달", day10: "만 보 달성 일수",
 };

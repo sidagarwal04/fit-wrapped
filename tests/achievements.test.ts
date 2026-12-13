@@ -3,7 +3,6 @@ import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import Achievements from "../app/Achievements";
-import manifest from "../app/manifest";
 import { achievements } from "../lib/achievements";
 import { copy, languages } from "../lib/copy";
 import { periods, type Unit } from "../lib/periods";
@@ -98,7 +97,6 @@ test("sparse records never substitute demo activity or infer unavailable metrics
 });
 
 test("localized achievements render as one named section, not a navigation destination", () => {
-  assert.deepEqual(manifest().shortcuts?.map(s => s.url),["/?view=overview","/?view=workouts","/?view=matchups"]);
   const data = summarize(history.slice(0,60))!;
   for (const locale of Object.keys(languages)) {
     const t = copy(locale);

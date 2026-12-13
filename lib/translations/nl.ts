@@ -1,11 +1,13 @@
 import type { Copy } from "../copy";
 
+const overview = "Mijn Fit Wrapped";
+
 export const nl: Copy = {
   how: "Zo werkt het", features: "Functies", faq: "Veelgestelde vragen", demo: "Probeer de demo", sample: "Demo",
   review: "Terugblik op 2026", line1: "Jouw jaar", line2: "in beweging.",
   lead: "Maak van je stappen, trainingen en persoonlijke records een verhaal om te delen.",
   google: "Doorgaan met Google", upload: "Gegevens importeren", note: "Je gegevens zijn privé. Jij bepaalt wat je deelt.",
-  overview: "Overzicht", workouts: "Trainingen", matchups: "Uitdagingen", stories: "Verhalen",
+  overview, workouts: "Trainingen", stories: "Verhalen",
   achievements: "Prestaties", noAchievements: "Geen mijlpalen behaald met de geregistreerde activiteit in deze periode.",
   millionClub: "Miljoenstappenclub", stepClub: "Club van {n} stappen", longestStreak: "Langste reeks van 10.000 stappen",
   marathonEquivalent: "Marathonafstand", halfEquivalent: "Halve marathonafstand", raceEquivalent: "Wedstrijdafstand",
@@ -18,13 +20,14 @@ export const nl: Copy = {
   design: "Aanpassen", image: "Afbeelding opslaan", video: "Video opslaan", cancel: "Annuleren", empty: "Geen activiteit in deze periode.",
   privacy: "Privacy", terms: "Voorwaarden", start: "Aan de slag", importTitle: "Importeer je activiteiten", choose: "Kies ZIP, CSV of XML",
   connect: "Google Health koppelen", loading: "Je activiteiten worden ingelezen…", data: "Gegevensbron", leave: "Afsluiten", trend: "Stappentrends",
+  moreOptions: "Meer opties",
   section: "Ontdek Fit Wrapped", more: "Meer informatie", monthlies: "Maand- en jaaroverzichten", workoutHistory: "Trainingsgeschiedenis",
-  desc1: "Herbeleef je actiefste dagen, reeksen en mijlpalen.", desc2: "Bekijk je behaalde mijlpalen in het overzicht.",
-  desc3: "Neem het in een besloten uitdaging op tegen maximaal 10 vrienden.", desc4: "Bekijk je trainingen per dag en per activiteit.",
+  desc1: "Herbeleef je actiefste dagen, reeksen en mijlpalen.", desc2: `Bekijk je behaalde mijlpalen in ${overview}.`,
+  desc3: "Bekijk je trainingen per dag en per activiteit.",
   running: "Hardlopen", walking: "Wandelen", cycling: "Fietsen", swimming: "Zwemmen", strength: "Krachttraining",
   style1: "Reeksenkampioen", style2: "Weekendstrijder", style3: "Kilometervreter", style4: "Sprinter", style5: "Trouwe wandelaar",
-  step1: "Koppel Google Health of importeer je activiteitenbestand.", step2: "Kies een week, maand of jaar.",
-  step3: "Speel je terugblik af, pas een kaart aan of daag vrienden uit.", joined: "Je bent uitgenodigd voor een uitdaging. Koppel je account of importeer je activiteiten om mee te doen.",
+  step1: "Koppel Google Health of importeer je activiteitenbestand.", step2: `Kies in ${overview} een week, maand of jaar.`,
+  step3: "Speel je terugblik af, pas een kaart aan en deel die als je wilt.",
   googleInfo: "We vragen alleen leestoegang tot je stappen, afstand, actieve tijd, energieverbruik en trainingen van 1 januari van dit jaar tot en met vandaag. Onze server bewaart je activiteitengeschiedenis niet.",
   sessionInfo: "Gedeeld apparaat? Vink uit voor alleen dit tabblad. Een geslaagde import vervangt de opgeslagen kopie. Wis die via Privacy.",
   healthRequired: "Ook als je Google Fit al gebruikt, heeft Fit Wrapped een Google Health-profiel nodig om je activiteiten automatisch te importeren.",
@@ -45,5 +48,5 @@ export const nl: Copy = {
   appleFile: "Open je profiel in Gezondheid en kies ‘Exporteer alle gezondheidsgegevens’. Kies het ZIP-bestand of export.xml.",
   local: "Bestanden worden alleen in deze browser gelezen en nooit geüpload.",
   range: "Periode",
-  bestMonth: "Beste maand", day10: "Dagen met 10.000 stappen", leaderboard: "Vrienden uitdagen",
+  bestMonth: "Beste maand", day10: "Dagen met 10.000 stappen",
 };

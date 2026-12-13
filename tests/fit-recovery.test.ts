@@ -27,7 +27,7 @@ test("only missing full calendar months at the start or between Google records q
     { first: "2026-02-01", count: 1, kind: "start" });
   assert.deepEqual(coverageGap(health, [record("2024-01-31"), record("2024-03-01")], "2024-03-01"),
     { first: "2024-01-31", count: 2, kind: "between" });
-  for (const source of ["Demo", "Apple Health", "Takeout", "Local"] as const) {
+  for (const source of ["Apple Health", "Takeout"] as const) {
     assert.equal(coverageGap(source, partial, today), undefined, source);
   }
 });

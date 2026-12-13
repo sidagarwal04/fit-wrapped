@@ -1,5 +1,5 @@
 import { encode } from "uqr";
-import type { ArtCard } from "./artwork";
+import type { StoryCard } from "./artwork";
 
 export const inviteHost = "fit-wrapped.netlify.app";
 
@@ -18,8 +18,8 @@ const invitations: Record<string, [string, string, string]> = {
   es: ["Crea tu resumen", "con Fit Wrapped", "Escanea el código QR"],
 };
 
-// Append only at playback, after personalization. Covers, metrics and matchups stay untouched.
-export function storyDeck(cards: ArtCard[], locale: string): ArtCard[] {
+// Append only at playback, after personalization. Covers and metrics stay untouched.
+export function storyDeck(cards: StoryCard[], locale: string): StoryCard[] {
   if (cards.at(-1)?.scene.kind !== "summary") return cards;
   const language = locale.toLowerCase().split(/[-_]/, 1)[0];
   const [title, subtitle, eyebrow] = Object.hasOwn(invitations, language) ? invitations[language] : invitations.en;

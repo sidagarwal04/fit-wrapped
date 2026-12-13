@@ -1,11 +1,13 @@
 import type { Copy } from "../copy";
 
+const overview = "Il mio Fit Wrapped";
+
 export const it: Copy = {
   how: "Come funziona", features: "Funzioni", faq: "Domande frequenti", demo: "Prova la demo", sample: "Demo",
   review: "Il 2026 in sintesi", line1: "Il tuo anno", line2: "in movimento.",
   lead: "Trasforma i tuoi passi, gli allenamenti e i record personali in una storia da condividere.",
   google: "Continua con Google", upload: "Importa dati", note: "I tuoi dati sono privati. Decidi tu cosa condividere.",
-  overview: "Panoramica", workouts: "Allenamenti", matchups: "Sfide", stories: "Storie",
+  overview, workouts: "Allenamenti", stories: "Storie",
   achievements: "Traguardi", noAchievements: "Nessun traguardo raggiunto nelle attività registrate in questo periodo.",
   millionClub: "Club del milione di passi", stepClub: "Club dei {n} passi", longestStreak: "Serie più lunga da 10.000 passi",
   marathonEquivalent: "Distanza della maratona", halfEquivalent: "Distanza della mezza maratona", raceEquivalent: "Distanza di gara",
@@ -18,13 +20,14 @@ export const it: Copy = {
   design: "Personalizza", image: "Salva immagine", video: "Salva video", cancel: "Annulla", empty: "Nessuna attività in questo periodo.",
   privacy: "Privacy", terms: "Termini", start: "Inizia", importTitle: "Importa le tue attività", choose: "Scegli ZIP, CSV o XML",
   connect: "Collega Google Health", loading: "Lettura delle attività…", data: "Origine dei dati", leave: "Esci", trend: "Andamento dei passi",
+  moreOptions: "Altre opzioni",
   section: "Scopri Fit Wrapped", more: "Scopri di più", monthlies: "Riepiloghi mensili e annuali", workoutHistory: "Cronologia degli allenamenti",
-  desc1: "Rivivi le giornate più attive, le serie e i traguardi.", desc2: "Scopri i traguardi raggiunti nella panoramica.",
-  desc3: "Sfida fino a 10 amici in una gara privata.", desc4: "Consulta le sessioni raggruppate per giorno e attività.",
+  desc1: "Rivivi le giornate più attive, le serie e i traguardi.", desc2: `Scopri i traguardi raggiunti nella scheda ${overview}.`,
+  desc3: "Consulta le sessioni raggruppate per giorno e attività.",
   running: "Corsa", walking: "Camminata", cycling: "Ciclismo", swimming: "Nuoto", strength: "Forza",
   style1: "Asso delle serie", style2: "Atleta del weekend", style3: "Macinachilometri", style4: "Scatto fulmineo", style5: "Passo costante",
-  step1: "Collega Google Health o importa il file delle tue attività.", step2: "Scegli una settimana, un mese o un anno.",
-  step3: "Guarda il riepilogo, personalizza una scheda o sfida gli amici.", joined: "Hai ricevuto un invito a una sfida. Collega il tuo account o importa le attività per partecipare.",
+  step1: "Collega Google Health o importa il file delle tue attività.", step2: `Nella scheda ${overview}, scegli una settimana, un mese o un anno.`,
+  step3: "Guarda il riepilogo, personalizza una scheda e condividila se vuoi.",
   googleInfo: "Chiediamo l’accesso in sola lettura a passi, distanza, tempo attivo, energia consumata e allenamenti dal 1° gennaio di quest’anno a oggi. Il nostro server non salva la cronologia delle attività.",
   sessionInfo: "Dispositivo condiviso? Togli la spunta per usare solo questa scheda. L’importazione riuscita sostituisce la copia salvata. Cancellala in Privacy.",
   healthRequired: "Anche se usi già Google Fit, a Fit Wrapped serve un profilo Google Health per importare automaticamente le tue attività.",
@@ -45,5 +48,5 @@ export const it: Copy = {
   appleFile: "In Salute, apri il tuo profilo e tocca «Esporta tutti i dati sanitari». Scegli il file ZIP o export.xml.",
   local: "I file vengono letti in questo browser e non vengono mai caricati sul server.",
   range: "Intervallo di date",
-  bestMonth: "Mese migliore", day10: "Giorni con 10.000 passi", leaderboard: "Sfida gli amici",
+  bestMonth: "Mese migliore", day10: "Giorni con 10.000 passi",
 };

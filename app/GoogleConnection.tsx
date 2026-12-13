@@ -5,12 +5,13 @@ import { Google } from "./Brand";
 type Props = {
   t: Copy;
   configured: boolean;
+  disclosure?: string;
   unlinked: boolean;
   onGoogle: () => void;
   onImport: () => void;
 };
 
-export default function GoogleConnection({ t, configured, unlinked, onGoogle, onImport }: Props) {
+export default function GoogleConnection({ t, configured, disclosure, unlinked, onGoogle, onImport }: Props) {
   const steps = <ol className="health-steps">
     <li>
       <p>{t.linkProfile}</p>
@@ -33,7 +34,7 @@ export default function GoogleConnection({ t, configured, unlinked, onGoogle, on
 
   return <>
     <p>{unlinked ? t.unlinkedInfo : t.healthRequired}</p>
-    {!unlinked && <p>{t.googleInfo}</p>}
+    {disclosure ? <p>{disclosure}</p> : !unlinked && <p>{t.googleInfo}</p>}
     {unlinked ? steps : <details className="health-help">
       <summary>{t.setupHelp}</summary>
       {steps}

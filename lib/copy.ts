@@ -14,12 +14,14 @@ export const languages: Record<string, string> = {
   ja:"日本語", ko:"한국어", pt:"Português", ru:"Русский", es:"Español",
 };
 
+const overview = "My Fit Wrapped";
+
 const en = {
   how: "How it works", features:"Features", faq:"FAQ", demo:"Try demo", sample:"Demo",
   review:"2026 in review", line1:"Your year", line2:"in motion.",
   lead:"Turn your steps, workouts, and personal bests into a story you can share.",
   google:"Continue with Google", upload:"Import data", note:"Your data is private. You choose what to share.",
-  overview:"Overview", workouts:"Workouts", matchups:"Matchups", stories:"Stories",
+  overview, workouts:"Workouts", stories:"Stories",
   achievements:"Achievements", noAchievements:"No milestones reached in this period’s recorded activity.",
   millionClub:"Million Steps Club", stepClub:"{n}-Step Club", longestStreak:"Longest 10K-step streak",
   marathonEquivalent:"Marathon equivalent", halfEquivalent:"Half marathon equivalent", raceEquivalent:"Race distance equivalent",
@@ -32,13 +34,14 @@ const en = {
   design:"Customize", image:"Save image", video:"Save video", cancel:"Cancel", empty:"No activity in this period.",
   privacy:"Privacy", terms:"Terms", start:"Get started", importTitle:"Import your activity", choose:"Choose ZIP, CSV or XML",
   connect:"Connect Google Health", loading:"Reading your activity…", data:"Data source", leave:"Exit", trend:"Step trends",
+  moreOptions:"More options",
   section:"Explore Fit Wrapped", more:"Learn more", monthlies:"Monthly & yearly wraps", workoutHistory:"Workout history",
-  desc1:"Replay your busiest days, streaks, and milestones.", desc2:"See the milestones you’ve earned in Overview.",
-  desc3:"Compete with up to 10 friends in a private challenge.", desc4:"See your sessions grouped by day and activity.",
+  desc1:"Replay your busiest days, streaks, and milestones.", desc2:`See the milestones you’ve earned in ${overview}.`,
+  desc3:"See your sessions grouped by day and activity.",
   running:"Running", walking:"Walking", cycling:"Cycling", swimming:"Swimming", strength:"Strength",
   style1:"Streak Machine", style2:"Weekend Warrior", style3:"Distance Hero", style4:"Burst Runner", style5:"Steady Strider",
-  step1:"Connect Google Health or import your activity file.", step2:"Choose a week, month, or year.",
-  step3:"Play your wrap, personalize a card, or challenge friends.", joined:"You’ve been invited to a matchup. Connect or import your activity to join.",
+  step1:"Connect Google Health or import your activity file.", step2:`Choose a week, month, or year in ${overview}.`,
+  step3:"Play your wrap, customize a card, and share it if you like.",
   googleInfo:"We request read-only access to your steps, distance, active time, energy and workouts from January 1 of this year through today. Our server doesn’t store your activity history.",
   sessionInfo: "Shared device? Uncheck for this tab only. A successful import replaces any saved copy. Clear it in Privacy.",
   healthRequired:"Even if you already use Google Fit, Fit Wrapped needs a Google Health profile to import your activity automatically.",
@@ -59,7 +62,7 @@ const en = {
   appleFile:"In Health, open your profile, then Export All Health Data. Choose the ZIP or export.xml.",
   local:"Files are read in this browser and never uploaded.",
   range:"Date range",
-  bestMonth:"Best month", day10:"Days with 10K steps", leaderboard:"Challenge friends",
+  bestMonth:"Best month", day10:"Days with 10K steps",
 };
 
 export type Copy = typeof en;
