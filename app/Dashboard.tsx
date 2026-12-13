@@ -2,11 +2,12 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { Activity, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Dumbbell, Flame, Footprints, LayoutDashboard, Medal, Play, Route, Sparkles, Timer, Upload, Users } from "lucide-react";
+import { Activity, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Dumbbell, Flame, Footprints, History, LayoutDashboard, Medal, Play, Route, Sparkles, Timer, Upload, Users } from "lucide-react";
 import { summarize, type Day, type Source } from "../lib/recap";
 import { achievements } from "../lib/achievements";
 import { buckets, highlights, periods, type Unit } from "../lib/periods";
 import { copy } from "../lib/copy";
+import { recoveryCopy } from "../lib/recovery-copy";
 import { limitName, nameLabels, personalWrap } from "../lib/personalization";
 import type { Design } from "../lib/artwork";
 import Achievements from "./Achievements";
@@ -68,8 +69,9 @@ function GoogleSourceMenu({ source, importLabel, onImport }: {
   </div>;
 }
 
-export default function Dashboard({ account, locale, selectTab, change }: {
+export default function Dashboard({ account, locale, selectTab, change, onRecover }: {
   account:Account; locale:string; selectTab:(tab:Tab)=>void; change:(panel:"data" | "import")=>void;
+  onRecover?:()=>void;
 }) {
   const {days, source, invite, tab} = account;
   const t = copy(locale);
@@ -108,6 +110,9 @@ export default function Dashboard({ account, locale, selectTab, change }: {
         <GoogleSourceMenu source={source} importLabel={t.upload} onImport={() => change("import")}/> :
         <button className="source-tag" aria-haspopup="dialog" onClick={() => change("data")}>{sourceName}<ChevronDown size={15}/></button>}
     </div>
+    {onRecover && <button className="fit-recover" aria-haspopup="dialog" onClick={onRecover}>
+      <History size={16} aria-hidden="true"/>{recoveryCopy(locale).title}
+    </button>}
     {tab === "matchups" ? <Matchups days={days} source={source} locale={locale} invite={invite}/> :
       <>
         <div className="dash-title" style={singleYear ? {marginBottom:18} : undefined}>

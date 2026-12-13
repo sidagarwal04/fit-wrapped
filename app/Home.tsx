@@ -9,13 +9,16 @@ import type { StoryCard } from "../lib/artwork";
 import { copy, languages } from "../lib/copy";
 import { faq } from "../lib/faq";
 import { activitySession } from "../lib/activity-session";
+import { coverageGap } from "../lib/fit-recovery";
+import { recoveryCopy } from "../lib/recovery-copy";
 import { Athlete, Brand, Google } from "./Brand";
 import Dashboard, { type Account, type Tab } from "./Dashboard";
+import FitRecovery from "./FitRecovery";
 import GoogleConnection from "./GoogleConnection";
 import Privacy from "./Privacy";
 
 const Story = dynamic(() => import("./Story"));
-type Panel = "import" | "google" | "connecting" | "unlinked" | "loading" | "error" | "privacy" | "terms" | "how" | "data";
+type Panel = "import" | "google" | "connecting" | "unlinked" | "recovery" | "recovered" | "loading" | "error" | "privacy" | "terms" | "how" | "data";
 const errors: Record<string,string> = {
   expired:"Your connection expired. Please start again with Google.",
   config:"Google sign-in hasn’t been configured on this site yet.",
@@ -40,8 +43,11 @@ export default function Home({ configured }: { configured:boolean }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const file = useRef<HTMLInputElement>(null);
   const t = copy(locale);
+  const guide = recoveryCopy(locale);
+  const gap = account && coverageGap(account.source, account.days);
   const busy = panel === "loading" || panel === "connecting";
   const titles = {import:t.importTitle, google:t.connect, connecting:t.checkingHealth, unlinked:t.unlinkedTitle,
+    recovery:guide.title, recovered:guide.updated,
     loading:t.loading, error:t.data, privacy:t.privacy, terms:t.terms, how:t.how, data:t.data};
   const features = [
     {icon:CirclePlay,title:t.monthlies,body:t.desc1,tab:"demo"},
@@ -74,8 +80,18 @@ export default function Home({ configured }: { configured:boolean }) {
     setImportId(id => id + 1);
     setAccount(next);
     setMenu(false);
-    setPanel(undefined);
+    // Only a fresh connection opens the guide. Reloads restore the dashboard
+    // directly, with the same optional entry until the gap is filled.
+    setPanel(coverageGap(source,days) ? "recovery" : undefined);
     window.scrollTo(0,0);
+  }
+  function recover(days: Day[]) {
+    if (account?.source !== "Google Health") return;
+    // Keep the dashboard mounted so the name, designs, view and invite survive.
+    const next = {...account,days};
+    activitySession.save(next);
+    setAccount(next);
+    setPanel("recovered");
   }
   function demo() {
     const {cards} = highlights(summarize(demoDays())!,String(YEAR),locale,t);
@@ -158,6 +174,7 @@ export default function Home({ configured }: { configured:boolean }) {
     if (!sheet) return;
     if (!panel) return sheet.close();
     sheet.showModal();
+    if (panel === "recovery" || panel === "recovered") sheet.querySelector("h2")?.focus();
     // Switching from a scrolled setup guide to Takeout should start at the title.
     sheet.scrollTop = 0;
   },[panel]);
@@ -199,6 +216,7 @@ export default function Home({ configured }: { configured:boolean }) {
       </div>
     </header>
     {account ? <Dashboard key={importId} account={account} locale={locale}
+      onRecover={gap ? () => setPanel("recovery") : undefined}
       selectTab={selectTab} change={next => { destination.current=account.tab; setPanel(next); }}/> :
       <main className="shell">
         {invite && <div className="invitation"><Users/>{t.joined}</div>}
@@ -251,7 +269,7 @@ export default function Home({ configured }: { configured:boolean }) {
       onClick={e => {if(e.target===dialog.current && !busy) setPanel(undefined);}}>
       {panel && <section>
         {!busy && <button className="fw-close" aria-label={t.close} onClick={() => setPanel(undefined)}><X/></button>}
-        <h2 id="panel-title" aria-live="polite">{titles[panel]}</h2>
+        <h2 id="panel-title" tabIndex={-1} aria-live="polite">{titles[panel]}</h2>
         {panel === "how" && <>
           {[t.step1,t.step2,t.step3].map((step,i) => <p className="how-step" key={step}><b>{i+1}</b>{step}</p>)}
           {preview}
@@ -260,6 +278,12 @@ export default function Home({ configured }: { configured:boolean }) {
           <GoogleConnection t={t} configured={configured} unlinked={panel === "unlinked"}
             onGoogle={rememberDestination} onImport={() => setPanel("import")}/>}
         {panel === "google" && !configured && preview}
+        {panel === "recovery" && gap && account && <FitRecovery locale={locale} gap={gap} days={account.days}
+          onMerge={recover} onContinue={() => setPanel(undefined)}/>}
+        {panel === "recovered" && account && <>
+          <p>{t.tracked}: {account.days.length.toLocaleString(locale)}</p>
+          <button className="action primary" onClick={() => setPanel(undefined)}>{t.close}</button>
+        </>}
         {panel === "import" && <>
           <p><b>Google Fit · </b><a className="inline" href="https://takeout.google.com/" target="_blank" rel="noreferrer">Takeout ↗</a><br/>{t.fitFile}</p>
           <p><b>Apple Health</b><br/>{t.appleFile}</p>

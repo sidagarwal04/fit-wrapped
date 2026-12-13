@@ -1,8 +1,10 @@
 import { LogOut } from "lucide-react";
+import { recoveryCopy } from "../lib/recovery-copy";
 import { privacyCopy } from "./privacy-copy";
 
 export default function Privacy({ locale, onClear }: { locale: string; onClear?: () => void }) {
   const t = privacyCopy(locale);
+  const guide = recoveryCopy(locale);
   return <div className="privacy-content">
     {onClear ? <>
       <p id="clear-info">{t.loaded}</p>
@@ -19,6 +21,7 @@ export default function Privacy({ locale, onClear }: { locale: string; onClear?:
     <details>
       <summary>{t.files}</summary>
       <p>{t.local}</p>
+      <p><b>{guide.title}:</b> {guide.policy}</p>
       <p>{t.sharing}</p>
     </details>
     <details>

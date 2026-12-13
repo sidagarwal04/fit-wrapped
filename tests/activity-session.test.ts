@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createActivitySession } from "../lib/activity-session";
+import { coverageGap, mergeFitDays } from "../lib/fit-recovery";
 import type { Account } from "../app/Dashboard";
 
 const url = (suffix = "") => new URL(`https://example.test/${suffix}`);
@@ -40,6 +41,31 @@ test("reload restores only imported activity and the current dashboard tab until
     assert.equal(reload().restore(url()).activity,undefined);
     assert.deepEqual([...data],[["unrelated","keep"]]);
   }
+});
+
+test("dismissed Google recovery is resumable without another callback, and merged records refresh and clear together", () => {
+  const {reload, data} = tabStorage();
+  const today = "2026-03-15";
+  const march = {date:today,steps:400};
+  reload().beginGoogle("workouts");
+  const callback = reload().restore(url("#connected"));
+  assert.ok(callback.callback);
+  reload().save({...account, days:[march], tab:callback.tab});
+  // The URL no longer has the one-time callback after sign-in.
+  const restored = reload().restore(url());
+  assert.equal(restored.callback,false);
+  assert.ok(restored.activity);
+  assert.ok(coverageGap(restored.activity.source,restored.activity.days,today));
+  const days = mergeFitDays(restored.activity.days,[...account.days, {date:"2026-02-01",steps:30}],today);
+  assert.ok(days);
+  reload().save({...restored.activity,tab:restored.tab,days});
+  const merged = reload().restore(url());
+  assert.deepEqual(merged.activity,{source:"Google Health",days});
+  assert.equal(merged.tab,"workouts");
+  assert.equal(merged.callback,false);
+  assert.equal(coverageGap(merged.activity.source,merged.activity.days,today),undefined);
+  reload().clear();
+  assert.equal(data.size,0);
 });
 
 test("shortcuts and invitations override the remembered tab without replacing activity", () => {

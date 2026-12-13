@@ -1,4 +1,5 @@
 import { appleReader } from "./apple";
+import { mergeFitDays } from "./fit-recovery";
 import type { Day } from "./recap";
 import { csvLimit, readTakeout, takeoutArchive } from "./takeout";
 
@@ -9,6 +10,19 @@ async function stream(file: File, size: number, push: (chunk: Uint8Array, final:
     const bytes = new Uint8Array(await file.slice(offset, offset + size).arrayBuffer());
     if (push(bytes, offset + size >= file.size)) break;
   }
+}
+
+// Recovery is Fit-only: don't parse an unrelated Apple export or replace the
+// dashboard. Closing the guide stops further reads, even on a large archive.
+export async function recoverFitZip(existing: Day[], file: File, signal: AbortSignal, today?: string) {
+  if (!/\.zip$/i.test(file.name)) throw new Error("Expected a Google Fit ZIP.");
+  const fit = takeoutArchive();
+  await stream(file, 32 * 1024, (chunk, final) => {
+    signal.throwIfAborted();
+    fit.archive.push(chunk, final);
+  });
+  signal.throwIfAborted();
+  return mergeFitDays(existing, fit.finish(), today);
 }
 
 export async function readImport(file: File): Promise<{ days: Day[]; source: "Takeout" | "Apple Health" }> {
