@@ -16,3 +16,6 @@ Takeout/
 .vercel/
 .fit-data/
 export.xml
+
+# Local Netlify folder
+.netlify
