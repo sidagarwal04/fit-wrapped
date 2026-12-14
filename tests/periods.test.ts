@@ -51,8 +51,11 @@ test("each locale keeps Monday first and the Saturday peak sixth across New Year
     assert.deepEqual(buckets(data,"week",locale),dates.map((date,i) => ({label:name(date,"short"),steps:values[i]})));
     const card = highlights(data,week.label,locale,labels).cards.find(c=>c.scene.kind === "weekday");
     assert.ok(card?.scene.kind === "weekday");
+    assert.equal(card.eyebrow,labels.topDayAverage);
+    assert.notEqual(card.eyebrow,labels.daily);
     assert.equal(card.title,name(dates[5],"long"));
     assert.equal(card.subtitle,`${values[5].toLocaleString(locale)} ${labels.steps}`);
+    assert.deepEqual(card.stats,[{label:`${labels.daily} · ${week.label}`,value:`${data.average.toLocaleString(locale)} ${labels.steps}`}]);
     assert.equal(card.scene.top,5);
     assert.deepEqual(card.scene.means,values);
     assert.deepEqual(card.scene.labels,dates.map(date => name(date,"narrow")));
@@ -110,6 +113,12 @@ test("localized annual and monthly stories always finish with a summary", () => 
       ]);
       assert.equal(cards.at(-1)?.eyebrow,labels.finished);
       assert.equal(cards.at(-1)?.title,period.label);
+      const best = cards.find(c=>c.scene.kind === "best")!;
+      assert.deepEqual(best.stats,[]);
+      assert.equal(best.subtitle,`${data.best.steps.toLocaleString(locale)} ${labels.steps}`);
+      const weekday = cards.find(c=>c.scene.kind === "weekday")!;
+      assert.equal(weekday.subtitle,`${data.means[data.topDay].toLocaleString(locale)} ${labels.steps}`);
+      assert.deepEqual(weekday.stats,[{label:`${labels.daily} · ${period.label}`,value:`${data.average.toLocaleString(locale)} ${labels.steps}`}]);
       assert.ok(cards.every(c => c.title && c.eyebrow && c.subtitle));
     }
   }

@@ -56,5 +56,6 @@ export const de: Copy = {
   appleFile: "Öffne in Health dein Profil und tippe auf „Alle Gesundheitsdaten exportieren“. Wähle die ZIP-Datei oder export.xml.",
   local: "Dateien werden in diesem Browser gelesen und nie hochgeladen.",
   range: "Zeitraum",
+  topDayAverage: "Meiste Schritte im Schnitt",
   bestMonth: "Bester Monat", day10: "Tage mit 10.000 Schritten",
 };

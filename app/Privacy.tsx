@@ -4,14 +4,17 @@ import { copy } from "../lib/copy";
 import type { Source } from "../lib/recap";
 import { recoveryCopy } from "../lib/recovery-copy";
 import { privacyCopy } from "./privacy-copy";
+import { returnCopy } from "./return-copy";
 import { syncCopy } from "./sync-copy";
 
-export default function Privacy({ locale, onClear, retention, onRemember, source, sync }: {
+export default function Privacy({ locale, onClear, retention, onRemember, source, sync, automatic, onDisconnect }: {
   locale: string;
   onClear?: () => void;
   retention?: Retention;
   onRemember?: () => void;
   source?: Source;
+  automatic?: boolean;
+  onDisconnect?: () => void;
   sync?: { hasHistory?: boolean; status?: "failed" | "deleted"; remove: () => void };
 }) {
   const t = privacyCopy(locale);
@@ -33,6 +36,13 @@ export default function Privacy({ locale, onClear, retention, onRemember, source
       </>}
     </> : sync?.hasHistory === false && !sync.status ? <p>{s.empty}</p>
       : !sync?.hasHistory && !sync?.status && <p>{t.visitor}</p>}
+    {automatic && <details open={!!onDisconnect}>
+      <summary>{returnCopy(locale).label}</summary>
+      <p>{returnCopy(locale).policy}</p>
+      {onDisconnect && <button type="button" className="action secondary" onClick={onDisconnect}>
+        {returnCopy(locale).disconnect}
+      </button>}
+    </details>}
     {sync && <details open={!!sync.hasHistory || !!sync.status}>
       <summary>{s.title}</summary>
       <p>{s.privacy}</p>

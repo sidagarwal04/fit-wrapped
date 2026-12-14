@@ -82,7 +82,7 @@ export function highlights(d: Recap, title: string, locale: string, t: Copy) {
   add("distance",2,[1,5]);
   if (d.total > 0) {
     cards.push({scene:{kind:"best"},eyebrow:t.best, title:dateText(d.best.date,locale,{month:"long",day:"numeric",year:"numeric"}),
-      subtitle:`${n(d.best.steps)} ${t.steps}`,stats:[{label:t.daily,value:n(d.average)}]});
+      subtitle:`${n(d.best.steps)} ${t.steps}`,stats:[]});
     if (d.peakMonth && d.days[0].date.slice(0,7) !== d.days.at(-1)!.date.slice(0,7)) {
       const {key, steps} = d.peakMonth;
       const first = new Date(`${key}-01`);
@@ -98,8 +98,8 @@ export function highlights(d: Recap, title: string, locale: string, t: Copy) {
     }
     if (d.tracked >= 7) {
       const scene: Scene = {kind:"weekday",means:d.means,top:d.topDay,labels:d.means.map((_,i)=>weekdayName(i,locale,"narrow"))};
-      cards.push({scene,eyebrow:t.daily,title:weekdayName(d.topDay,locale,"long"),subtitle:`${n(d.means[d.topDay])} ${t.steps}`,
-        stats:[{label:title,value:n(d.average)}]});
+      cards.push({scene,eyebrow:t.topDayAverage,title:weekdayName(d.topDay,locale,"long"),subtitle:`${n(d.means[d.topDay])} ${t.steps}`,
+        stats:[{label:`${t.daily} · ${title}`,value:`${n(d.average)} ${t.steps}`}]});
     }
     cards.push({scene:{kind:"streak"},eyebrow:title,title:metrics[4].value!,subtitle:t.streak,
       stats:[{label:t.day10,value:n(d.tenKDays)}]});

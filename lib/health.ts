@@ -33,6 +33,7 @@ async function request(token: string, path: string, body?: object): Promise<{
   const res = await fetch(`${api}/${path}`, {
     method: body ? "POST" : "GET",
     cache: "no-store",
+    redirect: "error",
     signal: AbortSignal.timeout(12000),
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
     body: JSON.stringify(body),
@@ -116,7 +117,7 @@ async function optional<T>(stream: Promise<T[]>): Promise<T[]> {
   }
 }
 
-export async function fetchYearToDate(token: string, timezoneOffset = 0) {
+export async function fetchYearToDate(token: string, timezoneOffset = 0, matches?: (healthUserId: string) => boolean) {
   // Google uses civil dates. Shift once to the browser's local clock, then use UTC date math.
   const offset = Number.isInteger(timezoneOffset) && Math.abs(timezoneOffset) <= 840 ? timezoneOffset : 0;
   const localNow = Date.now() - offset * 60_000;
@@ -127,6 +128,7 @@ export async function fetchYearToDate(token: string, timezoneOffset = 0) {
   // any parallel activity requests. The ID stays on the server.
   const identity = await request(token, "identity");
   if (typeof identity.healthUserId !== "string" || !identity.healthUserId) throw new HealthError("api");
+  if (matches && !matches(identity.healthUserId)) throw new HealthError("permission");
 
   // Three concurrent lanes for the shorter 14-day active-minutes windows.
   const minutes = [0, 126, 252].map(offset =>

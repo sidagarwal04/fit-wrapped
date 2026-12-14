@@ -163,7 +163,17 @@ export function createActivitySession(storage: () => Store, device?: () => Store
     return {callback,tab,activity,remembered:!!saved};
   }
 
-  return {clear,beginGoogle,save,selectTab,restore,isCurrent,get removalFailed() { return removalFailed; }};
+  // A successful update in a sibling tab shouldn't take a matching dashboard
+  // back to the landing page. Never adopt another profile or a replacement file.
+  function newerGoogle(profile: string, fetchedAt: number) {
+    if (!device || !saved) return;
+    const previous = saved;
+    const next = readActivity(device,savedActivityKey);
+    if (next?.google?.profile === profile && next.google.fetchedAt > fetchedAt) return next;
+    saved = previous;
+  }
+
+  return {clear,beginGoogle,save,selectTab,restore,isCurrent,newerGoogle,get removalFailed() { return removalFailed; }};
 }
 
 export const activitySession = createActivitySession(() => window.sessionStorage, () => window.localStorage);

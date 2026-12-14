@@ -16,6 +16,7 @@ const { act, createElement } = require("react");
 const { createRoot } = require("react-dom/client");
 const Home = require("../app/Home").default;
 const { savedActivityKey } = require("../lib/activity-session");
+const { returnKey } = require("../lib/return-client");
 const { copy } = require("../lib/copy");
 const t = copy("en");
 const google = { profile:"A".repeat(43), fetchedAt:Date.UTC(2026,0,5,12) };
@@ -47,9 +48,9 @@ const xml = '<HealthData><Record type="HKQuantityTypeIdentifierStepCount" value=
 const apple = zip("apple_health_export/export.xml",xml);
 const tab = () => JSON.parse(sessionStorage.getItem("fit-activity-v1"));
 const saved = () => JSON.parse(localStorage.getItem(savedActivityKey));
-const mount = async (syncEnabled = true) => {
+const mount = async (syncEnabled = true, automatic = false) => {
   const root = createRoot($("#root"));
-  await act(async () => root.render(createElement(Home,{configured:true,syncEnabled})));
+  await act(async () => root.render(createElement(Home,{configured:true,syncEnabled,automatic})));
   return () => act(async () => root.unmount());
 };
 
@@ -313,4 +314,198 @@ test("standalone Fit imports remain reachable from the homepage and unlinked set
     assert.equal($(refresh),null);
     await unmount();
   }
+});
+
+const link = {id:"L".repeat(43),profile:google.profile};
+const visible = value => Object.defineProperty(document,"visibilityState",{configurable:true,value});
+const wake = () => act(async () => {
+  for (const type of ["focus","pageshow"]) window.dispatchEvent(new window.Event(type));
+  document.dispatchEvent(new window.Event("visibilitychange"));
+});
+const twoDays = 2*86400000;
+const previous = {source:"Google Health + Takeout",days:[{date:"2026-01-01",steps:30},{date:"2026-01-03",steps:7}],
+  google:{...google,localDates:["2026-01-01"]}};
+
+test("explicit opt-in, fresh tab two days later without any activity storage, focus dedup and Exit",async ctx => {
+  ctx.mock.timers.enable({apis:["Date"],now:google.fetchedAt});
+  visible("visible");
+  let unmount = await mount(false,true);
+  await click(".cta .primary");
+  assert.equal($("dialog input[type=checkbox]").checked,false);
+  assert.ok($('dialog a[href="/api/google?start"]'));
+  await click("dialog input[type=checkbox]");
+  const start = $('dialog a[href="/api/google?start=auto"]');
+  start.addEventListener("click",e => e.preventDefault(),{once:true});
+  await act(async () => start.click());
+  await unmount();
+  const requests = [];
+  global.fetch = async (url,opts) => {
+    requests.push([url,opts.method,opts.headers]);
+    assert.equal(opts.body,undefined);
+    if (opts.method === "DELETE") return new Response(null,{status:204});
+    const days = [{date:"2026-01-01",steps:requests.length}];
+    return Response.json({days,google:{...google,fetchedAt:Date.now()},returnId:link.id});
+  };
+  history.replaceState(null,"","/#connected");
+  unmount = await mount(false,true);
+  assert.deepEqual(JSON.parse(localStorage.getItem(returnKey)),link);
+  assert.equal(requests[0][2]["x-fit-opt-in"],"yes");
+  await wake();
+  assert.equal(requests.length,1);
+  await unmount();
+  sessionStorage.clear();
+  assert.equal(saved(),null);
+  ctx.mock.timers.tick(twoDays);
+  unmount = await mount(false,true);
+  assert.equal(requests[1][0],"/api/google/return");
+  assert.equal(requests[1][2]["x-fit-return"],link.id);
+  assert.equal(tab().days[0].steps,2);
+  assert.equal($("dialog").open,false);
+  assert.equal($(".dashboard-refresh small").textContent,"Last updated now");
+  ctx.mock.timers.tick(60001);
+  visible("hidden");
+  await wake();
+  assert.equal(requests.length,2);
+  visible("visible");
+  $("#wrap-name").focus();
+  await wake();
+  assert.equal(requests.length,3);
+  assert.equal(document.activeElement,$("#wrap-name"));
+  assert.equal(tab().days[0].steps,3);
+  await wake();
+  assert.equal(requests.length,3);
+  await click(`button[aria-label="${t.leave}"]`);
+  assert.equal(requests[3][1],"DELETE");
+  assert.equal(localStorage.getItem(returnKey),null);
+  assert.equal(tab(),null);
+  await unmount();
+  ctx.after(await mount(false,true));
+  await wake();
+  assert.equal(requests.length,4);
+});
+
+test("saved activity is immediately usable, preserves ZIP days and rejects empty, failed and revoked reads",async ctx => {
+  visible("visible");
+  ctx.mock.timers.enable({apis:["Date"],now:google.fetchedAt+twoDays});
+  localStorage.setItem(returnKey,JSON.stringify(link));
+  localStorage.setItem(savedActivityKey,JSON.stringify(previous));
+  let finish;
+  let calls = 0;
+  global.fetch = () => { calls++; return new Promise(resolve => { finish = resolve; }); };
+  ctx.after(await mount(false,true));
+  assert.equal($(".dashboard-refresh small").textContent,"Last updated 2 days ago");
+  assert.deepEqual(saved(),previous);
+  await wake();
+  assert.equal(calls,1);
+  const next = {days:[{date:"2026-01-07",steps:52}],google:{...google,fetchedAt:Date.now()}};
+  await act(async () => finish(Response.json(next)));
+  assert.deepEqual(saved().days,[previous.days[0],...next.days]);
+  assert.equal(saved().google.fetchedAt,Date.now());
+  const good = saved();
+  for (const response of [Response.json({days:[],google}),Response.json({error:"api"},{status:502}),new Response(null,{status:401})]) {
+    ctx.mock.timers.tick(60001);
+    await wake();
+    await act(async () => finish(response));
+    assert.deepEqual(saved(),good);
+    assert.equal($("dialog").open,false);
+    assert.ok($(".storage-status button"));
+  }
+  assert.equal(calls,4);
+  assert.equal(localStorage.getItem(returnKey),null);
+  ctx.mock.timers.tick(twoDays);
+  await wake();
+  assert.equal(calls,4);
+  await click(refresh);
+  assert.ok($('dialog a[href="/api/google?start"]'));
+});
+
+test("older responses cannot undo opt-out, Exit, Apple or a newer Takeout import",async ctx => {
+  visible("visible");
+  ctx.mock.timers.enable({apis:["Date"],now:google.fetchedAt+twoDays});
+  for (const action of ["disconnect","exit","apple","merge"]) {
+    sessionStorage.clear();
+    localStorage.setItem(returnKey,JSON.stringify(link));
+    localStorage.setItem(savedActivityKey,JSON.stringify(previous));
+    let finish;
+    const methods = [];
+    global.fetch = async (url,opts) => {
+      methods.push(opts.method);
+      if (opts.method === "DELETE") return new Response(null,{status:204});
+      return new Promise(resolve => { finish = resolve; });
+    };
+    const close = await mount(false,true);
+    if (action === "disconnect") {
+      await click("footer button");
+      await click(".privacy-content details button");
+      await click("dialog .fw-close");
+    } else if (action === "exit") {
+      await click(`button[aria-label="${t.leave}"]`);
+    } else if (action === "apple") {
+      await option(t.importApple);
+      await choose(apple);
+      await click("dialog .primary");
+    } else {
+      await option(recovery);
+      await choose(zip("Takeout/Fit/Daily activity metrics.csv",csv+"\n2026-01-02,40"));
+      await click("dialog .fw-close");
+      assert.equal(saved().days[1].steps,40);
+    }
+    const before = saved();
+    await act(async () => finish(Response.json({days:[{date:"2026-01-07",steps:9}],google:{...google,fetchedAt:Date.now()}})));
+    assert.deepEqual(saved(),before);
+    assert.equal(tab(),null);
+    assert.deepEqual(methods,action === "merge" ? ["POST"] : ["POST","DELETE"]);
+    assert.equal(!!localStorage.getItem(returnKey),action === "merge");
+    await close();
+  }
+});
+
+test("disabled builds, old sessions, standalone files and other profiles never trigger a return read",async () => {
+  visible("visible");
+  let calls = 0;
+  global.fetch = async () => { calls++; throw new Error("unexpected"); };
+  for (const [automatic,marker,activity] of [[false,true,previous],[true,false,previous],
+    [true,true,{...previous,source:"Takeout"}],[true,true,{...previous,source:"Apple Health"}],
+    [true,true,{...previous,google:{...previous.google,profile:"B".repeat(43)}}]]) {
+    localStorage.clear();
+    if (marker) localStorage.setItem(returnKey,JSON.stringify(link));
+    localStorage.setItem(savedActivityKey,JSON.stringify(activity));
+    const close = await mount(false,automatic);
+    await wake();
+    await close();
+  }
+  assert.equal(calls,0);
+});
+
+test("manual refresh reuses the connection and another tab can update only its matching recap",async ctx => {
+  visible("visible");
+  ctx.mock.timers.enable({apis:["Date"],now:google.fetchedAt});
+  localStorage.setItem(returnKey,JSON.stringify(link));
+  localStorage.setItem(savedActivityKey,JSON.stringify(previous));
+  let close = await mount(false,true);
+  await startRefresh();
+  assert.ok($(".remember-activity button"));
+  await close();
+  const calls = [];
+  global.fetch = async (url,opts) => {
+    calls.push(url);
+    assert.equal(opts.headers["x-fit-opt-in"],undefined);
+    return Response.json({days:[previous.days[1]],google});
+  };
+  history.replaceState(null,"","/#connected");
+  close = await mount(false,true);
+  ctx.after(close);
+  assert.deepEqual(JSON.parse(localStorage.getItem(returnKey)),link);
+  const update = async profile => {
+    ctx.mock.timers.tick(twoDays);
+    localStorage.setItem(savedActivityKey,JSON.stringify({...previous,google:{...previous.google,profile,fetchedAt:Date.now()}}));
+    await act(async () => window.dispatchEvent(new window.StorageEvent("storage",{key:savedActivityKey})));
+    await wake();
+  };
+  await update(google.profile);
+  assert.equal($(".dashboard-refresh small").textContent,"Last updated now");
+  await update("B".repeat(43));
+  assert.equal($(refresh),null);
+  assert.equal(saved().google.profile,"B".repeat(43));
+  assert.deepEqual(calls,["/api/google"]);
 });

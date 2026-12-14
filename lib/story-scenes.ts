@@ -103,14 +103,14 @@ function heroTitle(c: C, value: string, y: number, size: number, color: string, 
   label(c, value, y, Math.max(80, Math.min(size, fit)), color, width);
 }
 
-function stats(c: C, card: StoryCard, y: number, color: string, accent = color) {
+function stats(c: C, card: StoryCard, y: number, color: string, accent = color, labelSize = 39) {
   if (!card.stats.length) return;
   const width = 950 / card.stats.length;
   card.stats.forEach(({ value, label: name }, i) => {
     const x = 65 + (i + .5) * width;
     if (i) box(c, color + "70", x - width / 2, y - 53, 3, 118);
     label(c, value, y - 24, 75, accent, width - 36, x, 800);
-    label(c, name, y + 51, 39, color, width - 32, x, 550);
+    label(c, name, y + 51, labelSize, color, width - 32, x, 550);
   });
 }
 
@@ -262,10 +262,8 @@ function best(c: C, card: StoryCard, p: number) {
   star(c, paper, 185, 909, 73);
   ribbon(c, 1152, -.063, black, gold, card.subtitle);
   box(c, paper, 0, 1288, 1080, 632);
-  heroHeading(c, card, black, 1358, "#6336ca");
-  heroTitle(c, card.title, 1468, 118, black);
-  box(c, black, 85, 1575, 910, 4);
-  stats(c, card, 1680, black, "#6336ca");
+  heroHeading(c, card, black, 1440, "#6336ca");
+  heroTitle(c, card.title, 1590, 136, black);
 }
 
 function month(c: C, card: StoryCard, scene: Extract<Scene,{kind:"month"}>, p: number) {
@@ -336,7 +334,7 @@ function weekday(c: C, card: StoryCard, scene: Extract<Scene,{kind:"weekday"}>, 
     const h = 18 + 50 * Math.abs(wave(i*.045+p*2)*wave(i*.014+p));
     box(c, mint, 64+i*10, 1540-h/2, 5,h,3);
   }
-  stats(c, card, 1680, paper, mint);
+  stats(c, card, 1680, paper, mint, 48);
 }
 
 function streak(c: C, card: StoryCard, p: number) {

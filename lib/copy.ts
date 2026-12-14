@@ -70,6 +70,7 @@ const en = {
   appleFile:"In Health, open your profile, then Export All Health Data. Choose the ZIP or export.xml.",
   local:"Files are read in this browser and never uploaded.",
   range:"Date range",
+  topDayAverage:"Most steps on average",
   bestMonth:"Best month", day10:"Days with 10K steps",
 };
 

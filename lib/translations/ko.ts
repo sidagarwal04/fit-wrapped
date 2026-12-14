@@ -56,5 +56,6 @@ export const ko: Copy = {
   appleFile: "건강 앱에서 프로필을 열고 ‘모든 건강 데이터 내보내기’를 탭하세요. ZIP 파일 또는 export.xml을 선택하세요.",
   local: "파일은 이 브라우저에서만 읽으며 업로드되지 않아요.",
   range: "기간",
+  topDayAverage: "평균 걸음 수가 가장 많은 요일",
   bestMonth: "최고의 달", day10: "만 보 달성 일수",
 };

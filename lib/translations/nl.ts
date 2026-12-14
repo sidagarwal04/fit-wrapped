@@ -56,5 +56,6 @@ export const nl: Copy = {
   appleFile: "Open je profiel in Gezondheid en kies ‘Exporteer alle gezondheidsgegevens’. Kies het ZIP-bestand of export.xml.",
   local: "Bestanden worden alleen in deze browser gelezen en nooit geüpload.",
   range: "Periode",
+  topDayAverage: "Gemiddeld de meeste stappen",
   bestMonth: "Beste maand", day10: "Dagen met 10.000 stappen",
 };

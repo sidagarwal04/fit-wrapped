@@ -56,5 +56,6 @@ export const cs: Copy = {
   appleFile: "V aplikaci Zdraví otevři svůj profil a zvol Exportovat veškerá zdravotní data. Vyber archiv ZIP nebo soubor export.xml.",
   local: "Soubory se čtou jen v tomto prohlížeči a nikdy se neodesílají na server.",
   range: "Období",
+  topDayAverage: "Nejvíc kroků v průměru",
   bestMonth: "Nejlepší měsíc", day10: "Dny s 10 000 kroky",
 };

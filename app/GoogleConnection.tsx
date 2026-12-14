@@ -1,5 +1,7 @@
 import { ExternalLink } from "lucide-react";
+import { useId, useState } from "react";
 import type { Copy } from "../lib/copy";
+import type { returnCopy } from "./return-copy";
 import { Google } from "./Brand";
 
 type Props = {
@@ -7,11 +9,15 @@ type Props = {
   configured: boolean;
   disclosure?: string;
   unlinked: boolean;
-  onGoogle: () => void;
+  automatic?: ReturnType<typeof returnCopy>;
+  onDisconnect?: () => void;
+  onGoogle: (checked: boolean) => void;
   onImport?: () => void;
 };
 
-export default function GoogleConnection({ t, configured, disclosure, unlinked, onGoogle, onImport }: Props) {
+export default function GoogleConnection({ t, configured, disclosure, automatic, onDisconnect, unlinked, onGoogle, onImport }: Props) {
+  const [checked,setChecked] = useState(false);
+  const id = useId();
   const steps = <ol className="health-steps">
     <li>
       <p>{t.linkProfile}</p>
@@ -34,13 +40,20 @@ export default function GoogleConnection({ t, configured, disclosure, unlinked, 
 
   return <>
     <p>{unlinked ? t.unlinkedInfo : t.healthRequired}</p>
-    {disclosure ? <p>{disclosure}</p> : !unlinked && <p>{t.googleInfo}</p>}
+    {disclosure ? <p>{disclosure}</p> : (!unlinked || automatic) && <p>{t.googleInfo}</p>}
     {unlinked ? steps : <details className="health-help">
       <summary>{t.setupHelp}</summary>
       {steps}
     </details>}
+    {configured && automatic && <div className="remember-activity">
+      {onDisconnect ? <button type="button" className="inline" onClick={onDisconnect}>{automatic.disconnect}</button>
+        : <label><input type="checkbox" checked={checked} aria-describedby={id}
+          onChange={e => setChecked(e.currentTarget.checked)}/>{automatic.label}</label>}
+      <small id={id}>{automatic.policy}</small>
+    </div>}
     {configured ?
-      <a className={`action ${unlinked ? "secondary" : "primary"}`} href="/api/google?start" onClick={onGoogle}>
+      <a className={`action ${unlinked ? "secondary" : "primary"}`} href={automatic && checked ? "/api/google?start=auto" : "/api/google?start"}
+        onClick={() => onGoogle(!!automatic && checked)}>
         <span className="g"><Google/></span>{unlinked ? t.retry : t.google}
       </a> : <p className="notice">{t.setup}</p>}
     {onImport && <button className="fit-import" onClick={onImport}>(<span>{t.importFit}</span>)</button>}

@@ -200,6 +200,43 @@ for (const input of ["Sid", ""]) {
   });
 }
 
+test("Best day stands alone and the weekday compares two distinct averages in playback and exports", async t => {
+  const {canvas, text} = environment(t);
+  const days = Array.from({length:8}, (_,i) => ({
+    date:iso(Date.UTC(2026,0,5)+i*DAY), steps:i === 0 ? 13096 : 4000,
+  }));
+  const {cards} = highlights(summarize(days)!, "2026", "en", copy("en"));
+  const best = cards.find(c => c.scene.kind === "best")!;
+  const weekday = cards.find(c => c.scene.kind === "weekday")!;
+  assert.equal(storyLabel(best), "Best day: January 5, 2026 13,096 Steps");
+  assert.equal(storyLabel(weekday), "Most steps on average: Monday 8,548 Steps. Daily average · 2026: 5,137 Steps");
+  const check = (kind:string) => {
+    const captions = text.splice(0).join(" ");
+    if (kind === "best") {
+      assert.match(captions, /January 5, 2026/);
+      assert.match(captions, /13,096 Steps/);
+      assert.doesNotMatch(captions, /Daily average|5,137/);
+    } else {
+      assert.match(captions, /Most steps on average/i);
+      assert.match(captions, /Monday 8,548 Steps/);
+      assert.match(captions, /5,137 Steps Daily average · 2026/);
+    }
+  };
+  for (const slide of [best, weekday]) {
+    canvas.width = 360;
+    canvas.height = 640;
+    drawStoryFrame(storyContext(canvas)!, {...slide, demoLabel:"Demo"}, .5);
+    check(slide.scene.kind);
+    for (const layout of ["Story","Poster","Race bib","Receipt"] as const) {
+      const [personal] = personalizeCards([slide],"Alex",{layout,tone:palette[0]});
+      await renderImage(canvas, personal);
+      check(slide.scene.kind);
+      await saveVideo([personal], new AbortController().signal, () => {});
+      check(slide.scene.kind);
+    }
+  }
+});
+
 test("all layouts render only the supplied stats into a portrait PNG", async t => {
   const { canvas, text, downloads } = environment(t);
   assert.equal(new Set(palette.map(color => color.color)).size, 12);

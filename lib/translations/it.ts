@@ -56,5 +56,6 @@ export const it: Copy = {
   appleFile: "In Salute, apri il tuo profilo e tocca «Esporta tutti i dati sanitari». Scegli il file ZIP o export.xml.",
   local: "I file vengono letti in questo browser e non vengono mai caricati sul server.",
   range: "Intervallo di date",
+  topDayAverage: "Media di passi più alta",
   bestMonth: "Mese migliore", day10: "Giorni con 10.000 passi",
 };

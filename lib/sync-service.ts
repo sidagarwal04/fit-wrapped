@@ -36,6 +36,19 @@ function requireValid(value: unknown): asserts value {
   if (!value) throw new Error("Sync unavailable");
 }
 
+export async function syncSubject(client: string, idToken: string, nonce: string, keys: JWTVerifyGetKey = googleKeys) {
+  requireValid(typeof idToken === "string" && idToken.length < 8192 &&
+    typeof nonce === "string" && /^fit-(sync|manage)-[A-Za-z0-9_-]{43}$/.test(nonce));
+  const { payload } = await jwtVerify(idToken, keys, {
+    algorithms: ["RS256"], issuer: ["accounts.google.com", "https://accounts.google.com"],
+    audience: client, requiredClaims: ["sub", "exp", "nonce"], maxTokenAge: "5m",
+  });
+  requireValid(payload.nonce === nonce && payload.aud === client &&
+    (payload.azp === undefined || payload.azp === client) &&
+    typeof payload.sub === "string" && payload.sub.length > 0 && payload.sub.length <= 255);
+  return payload.sub;
+}
+
 // Only the trusted host verifies Google identity and opens the account's blob.
 // Never accept a subject, email, storage key, version or year from the browser.
 export async function serveSync(
@@ -49,17 +62,8 @@ export async function serveSync(
   let days: Day[] = [];
   if (command.action === "open") {
     const { idToken, nonce, offset } = command;
-    requireValid(typeof idToken === "string" && idToken.length < 8192 &&
-      typeof nonce === "string" && /^fit-(sync|manage)-[A-Za-z0-9_-]{43}$/.test(nonce));
+    sub = await syncSubject(client,idToken,nonce,keys);
     manage = nonce.startsWith("fit-manage-");
-    const { payload } = await jwtVerify(idToken, keys, {
-      algorithms: ["RS256"], issuer: ["accounts.google.com", "https://accounts.google.com"],
-      audience: client, requiredClaims: ["sub", "exp", "nonce"], maxTokenAge: "5m",
-    });
-    requireValid(payload.nonce === nonce && payload.aud === client &&
-      (payload.azp === undefined || payload.azp === client) &&
-      typeof payload.sub === "string" && payload.sub.length > 0 && payload.sub.length <= 255);
-    sub = payload.sub;
     requireValid(Number.isInteger(offset) && Math.abs(offset) <= 840);
     today = new Date(Date.now() - offset * 60000).toISOString().slice(0, 10);
     expires = Math.floor(Date.now() / 1000) + syncLifetime;

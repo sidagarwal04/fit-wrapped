@@ -143,7 +143,14 @@ function background(c: Context, { tone, photo }: Design) {
   }
 }
 
-function grid(c: Context, stats: StoryCard["stats"], top: number, h: number, color: string, w: number) {
+function grid(c: Context, card: StoryCard, top: number, h: number, color: string, w: number) {
+  const { stats } = card;
+  if (card.scene.kind === "weekday" && stats.length === 1) {
+    // Keep the period, including cross-year week ranges, readable at phone size.
+    text(c, stats[0].value, 540, top + h * .3, w, 66, 800, color);
+    paragraph(c, stats[0].label, top + h * .71, w, h * .48, 44, 550, color);
+    return;
+  }
   const columns = stats.length > 4 || stats.length === 3 ? 3 : Math.min(stats.length, 2);
   const rowHeight = h / Math.ceil(stats.length / columns);
   stats.forEach(({ label, value }, i) => {
@@ -185,7 +192,7 @@ function poster(c: Context, card: StoryCard, design: Design, progress = 1) {
   paragraph(c, card.subtitle, bottom - 122, 876, 176, 52, 500, fg);
   if (count) {
     rect(c, fg + "1c", 65, bottom, 950, gridHeight, 48);
-    grid(c, card.stats, bottom, gridHeight, fg, 916);
+    grid(c, card, bottom, gridHeight, fg, 916);
   }
   c.restore();
 }
@@ -238,7 +245,7 @@ function bib(c: Context, card: StoryCard, { tone, photo }: Design) {
   paragraph(c, card.subtitle, top + 655, 766, 148, 45, 500, ink);
   if (hasStats) {
     dashed(c, 112, top + 760, 856);
-    grid(c, card.stats, top + 774, 300, ink, 860);
+    grid(c, card, top + 774, 300, ink, 860);
   }
   for (let i = 0; i < 24; i++) {
     rect(c, ink, 204 + i * 28, bottom - 82 + (i % 2) * 28, 28, 28);
@@ -248,7 +255,8 @@ function bib(c: Context, card: StoryCard, { tone, photo }: Design) {
 
 function receipt(c: Context, card: StoryCard, { tone, photo }: Design) {
   if (!photo) rings(c, 1040, 1720, 2.9, tone.text === white);
-  const statsHeight = Math.min(card.stats.length * 103, 568);
+  const weekday = card.scene.kind === "weekday" && card.stats.length === 1;
+  const statsHeight = weekday ? 196 : Math.min(card.stats.length * 103, 568);
   const top = 482 - statsHeight / 2;
   const bottom = height - top;
   c.fillStyle = "#fffdf6";
@@ -271,7 +279,9 @@ function receipt(c: Context, card: StoryCard, { tone, photo }: Design) {
   paragraph(c, card.title, top + 478, 714, 180, 96, 800, ink);
   paragraph(c, card.subtitle, top + 644, 696, 130, 40, 500, ink);
   dashed(c, 180, top + 732, 720);
-  if (card.stats.length) {
+  if (weekday) {
+    grid(c, card, top + 742, statsHeight, ink, 720);
+  } else if (card.stats.length) {
     const row = statsHeight / card.stats.length;
     card.stats.forEach(({ label, value }, i) => {
       const y = top + 742 + (i + 0.5) * row;
@@ -279,8 +289,8 @@ function receipt(c: Context, card: StoryCard, { tone, photo }: Design) {
       text(c, label, 186, y, 330, size, 400, ink, "left", mono);
       text(c, value, 894, y, 350, size, 700, ink, "right", mono);
     });
-    dashed(c, 180, bottom - 204, 720);
   }
+  if (card.stats.length) dashed(c, 180, bottom - 204, 720);
   barcode(c, bottom - 146);
 }
 
