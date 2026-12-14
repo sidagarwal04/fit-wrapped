@@ -18,6 +18,7 @@ function byline(card: StoryCard, label = card.eyebrow) {
 }
 
 export function storyLabel(card: StoryCard) {
+  if (card.scene.kind === "title") return card.demoLabel ? `${card.demoLabel} · ${card.title}` : card.title;
   if (card.scene.kind === "invite") return `${card.title} ${card.subtitle}. ${card.eyebrow}: ${inviteHost}`;
   return [`${byline(card)}: ${card.title} ${card.subtitle}`, ...card.stats.map(s => `${s.label}: ${s.value}`)].join(". ");
 }
@@ -311,7 +312,7 @@ export function storyContext(canvas: HTMLCanvasElement) {
 
 // Studio supplies a draft override. Covers, playback and both exports use the applied design.
 export function drawStoryFrame(c: Context, card: StoryCard, progress: number, design = card.design) {
-  if (!design || design.layout === "Story" || card.scene.kind === "invite") {
+  if (!design || design.layout === "Story" || card.scene.kind === "invite" || card.scene.kind === "title") {
     return drawScene(c, card, card.scene, progress);
   }
   background(c, design);

@@ -419,7 +419,7 @@ export default function Home({ configured, syncEnabled = false, automatic = fals
       <button aria-haspopup="dialog" onClick={() => setPanel("privacy")}>{t.privacy}</button>
       <button aria-haspopup="dialog" onClick={() => setPanel("terms")}>{t.terms}</button>
     </footer>
-    {demoCards && <Story cards={demoCards} t={t} close={() => setDemoCards(undefined)}
+    {demoCards && <Story cards={demoCards} locale={locale} close={() => setDemoCards(undefined)}
       demoActions={<>
         {configured && <button className="action primary" onClick={() => startFromDemo("google")}>
           <span className="g"><Google/></span>{t.connect}

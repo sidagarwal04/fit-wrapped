@@ -1,5 +1,6 @@
 import { encode } from "uqr";
 import type { StoryCard } from "./artwork";
+import { displayName } from "./personalization";
 
 export const inviteHost = "fit-wrapped.netlify.app";
 
@@ -18,12 +19,42 @@ const invitations: Record<string, [string, string, string]> = {
   es: ["Crea tu resumen", "con Fit Wrapped", "Escanea el código QR"],
 };
 
-// Append only at playback, after personalization. Covers and metrics stay untouched.
+// The name badge, two headline lines and date ribbon read as a single title.
+function titleLines(language: string, name: string, period: string): [string, string, string, string] {
+  const year = /^\d{4}$/.test(period);
+  switch (language) {
+    case "cs": return [name ? `${name}:` : "Tvůj", "přehled", "aktivit", period];
+    case "nl": return [name ? `${name},` : "Jouw", name ? "jouw sport" : "sport", "in cijfers", period];
+    case "fr": return [name ? `${name},` : "Ton", name ? "ton bilan" : "bilan", "sportif", period];
+    case "de": return [name ? `${name},` : "Dein", name ? "dein Sport" : "Sport", "in Zahlen", period];
+    case "it": return [name ? `${name},` : "Il tuo", name ? "il tuo riepilogo" : "riepilogo", "fitness", period];
+    case "ja": return [name ? `${name}さんの` : "あなたの", "フィットネス", "まとめ", year ? `${period}年` : period];
+    case "ko": return [name ? `${name} 님의` : "나의", "운동 기록", "돌아보기", year ? `${period}년` : period];
+    case "pt": return [name ? `${name},` : "Seu", name ? "seu resumo" : "resumo", "fitness", period];
+    case "ru": return [name ? `${name},` : "Ваши", name ? "ваши итоги" : "итоги", "тренировок", period];
+    case "es": return [name ? `${name},` : "Tu", name ? "tu resumen" : "resumen", "de actividad", period];
+    default: return [name ? `${name}'s` : "Your", "Fitness", "Wrapped", `for ${period}`];
+  }
+}
+
+// Bookend only complete wraps at playback. The summary carries the selected
+// period even when sparse data changes which metric comes first.
 export function storyDeck(cards: StoryCard[], locale: string): StoryCard[] {
-  if (cards.at(-1)?.scene.kind !== "summary") return cards;
-  const language = locale.toLowerCase().split(/[-_]/, 1)[0];
-  const [title, subtitle, eyebrow] = Object.hasOwn(invitations, language) ? invitations[language] : invitations.en;
-  return [...cards, { scene: { kind: "invite" }, title, subtitle, eyebrow, stats: [] }];
+  const summary = cards.at(-1);
+  if (summary?.scene.kind !== "summary") return cards;
+  const [code] = locale.toLowerCase().split(/[-_]/, 1);
+  const language = Object.hasOwn(invitations, code) ? code : "en";
+  const [title, subtitle, eyebrow] = invitations[language];
+  const invite: StoryCard = { scene: { kind: "invite" }, title, subtitle, eyebrow, stats: [] };
+  if (cards[0].scene.kind === "title") return [...cards, invite];
+  const lines = titleLines(language, displayName(summary.displayName ?? ""), summary.title);
+  const headline = lines.slice(0, 3).join(language === "ja" ? "" : " ");
+  const intro: StoryCard = {
+    scene: { kind: "title", lines }, demoLabel: summary.demoLabel,
+    title: headline + (language === "en" ? " " : " · ") + lines[3],
+    eyebrow: "", subtitle: "", stats: [],
+  };
+  return [intro, ...cards, invite];
 }
 
 let matrix: boolean[][] | undefined;

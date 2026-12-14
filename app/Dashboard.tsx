@@ -119,7 +119,7 @@ export default function Dashboard({ account, locale, selectTab, configured, onAc
               </div>)}
           </div>
         </section>}
-        {playing && <Story cards={cards} close={() => setPlaying(false)} t={t}
+        {playing && <Story cards={cards} close={() => setPlaying(false)} locale={locale}
           applyDesign={next => setDesigns(previous => ({ ...previous, [wrapId]: next }))}/>}
       </div>}
   </main>;

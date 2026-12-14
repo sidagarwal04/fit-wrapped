@@ -17,7 +17,7 @@ const card: StoryCard = {
   stats: [{ label: "Time", value: "57:00" }, { label: "Pace", value: "5:35/km" }],
 };
 
-function environment(t: TestContext) {
+function environment(t: TestContext, frameMs = 1000) {
   const text: string[] = [];
   const labels: {value:string; x:number; y:number; align:string}[] = [];
   const paths: string[] = [];
@@ -72,7 +72,7 @@ function environment(t: TestContext) {
       }
     },
     requestAnimationFrame(callback: FrameRequestCallback) {
-      return setImmediate(() => callback(now += 1000));
+      return setImmediate(() => callback(now += frameMs));
     },
     cancelAnimationFrame: clearImmediate,
   };
@@ -91,27 +91,92 @@ function environment(t: TestContext) {
 const shoe = "M24 339 L83 130";
 const logo = "M12 11 25 15";
 
-test("the player appends one localized invitation after personal and demo highlights only", () => {
+test("localized title and invitation bookend personal and demo highlights exactly once", () => {
   const recap = summarize(demoDays())!;
   for (const locale of Object.keys(languages)) {
     const t = copy(locale);
     const { cards } = highlights(recap, "2026", locale, t);
     const personal = personalWrap(cards, "Alex", {layout:"Receipt", tone:palette[2]});
     const deck = storyDeck(personal.cards, locale);
-    assert.equal(deck.length, 11);
-    assert.equal(deck[0], personal.cover);
+    assert.equal(deck.length, 12);
+    assert.equal(deck[0].scene.kind, "title");
+    assert.equal(deck[0].design, undefined);
+    assert.deepEqual(deck[0].stats, []);
+    assert.match(storyLabel(deck[0]), /Alex.*2026/);
+    assert.equal(deck[1], personal.cover);
+    assert.deepEqual(deck.slice(1, -1), personal.cards);
     assert.equal(deck.at(-2), personal.cards.at(-1));
     assert.equal(deck.at(-2)?.scene.kind, "summary");
     const demo = storyDeck(cards.map(c => ({ ...c, demoLabel: t.sample })), locale);
+    assert.equal(demo[0].scene.kind, "title");
+    assert.equal(demo[0].demoLabel, t.sample);
+    assert.equal(storyLabel(demo[0]), `${t.sample} · ${storyDeck(cards, locale)[0].title}`);
+    if (locale !== "en") {
+      assert.doesNotMatch(deck[0].title, /Fitness Wrapped|'s/);
+      assert.doesNotMatch(demo[0].title, /Your Fitness Wrapped/);
+    }
     const invite = deck.at(-1)!;
     assert.equal(invite.scene.kind, "invite");
     assert.deepEqual(demo.at(-1), invite);
     assert.equal(demo.length, deck.length);
     assert.equal(storyDeck(deck, locale), deck);
+    assert.deepEqual(storyDeck(deck.slice(0, -1), locale), deck);
     assert.match(storyLabel(invite), /Fit Wrapped.*fit-wrapped\.netlify\.app/);
     if (locale !== "en") assert.doesNotMatch(storyLabel(invite), /Create yours|Scan the QR code/);
   }
   assert.deepEqual(storyDeck([card], "en"), [card]);
+  assert.deepEqual(storyDeck([], "en"), []);
+});
+
+test("the introduction uses the selected period and sanitized name even without step data", () => {
+  const days = [{date:"2024-12-31", steps:0, missingSteps:true, minutes:12}];
+  const t = copy("en");
+  const long = "李".repeat(19) + "👩🏾‍🚀";
+  for (const unit of ["year", "month", "week"] as const) {
+    const period = periods(days, unit, "en", t)[0];
+    const {cards} = highlights(summarize(days,period)!, period.label, "en", t);
+    for (const [input, owner] of [[" Sid ", "Sid's"], ["", "Your"], [" \t\u200b ", "Your"], [long + "extra", `${long}'s`]]) {
+      const wrap = personalWrap(cards, input);
+      const deck = storyDeck(wrap.cards, "en-US");
+      assert.deepEqual(deck.map(c => c.scene.kind), ["title", "time", "summary", "invite"]);
+      assert.equal(deck[1], wrap.cover);
+      assert.equal(storyLabel(deck[0]), `${owner} Fitness Wrapped for ${period.label}`);
+    }
+  }
+});
+
+test("illustrated title survives PNG overrides and precedes every metric in a 4× recording", async t => {
+  const {canvas, text, paths, moves, drawImage} = environment(t, 100);
+  const source = highlights(summarize(demoDays())!, "2026", "en", copy("en")).cards;
+  const demo = storyDeck(source.map(c => ({...c, demoLabel:"Demo"})), "en");
+  const c = storyContext(canvas)!;
+  drawStoryFrame(c, demo[0], 0);
+  assert.ok(text.includes("Demo") && text.includes("Your"));
+  const start = moves.splice(0);
+  drawStoryFrame(c, demo[0], .35);
+  assert.notDeepEqual(moves, start);
+  const deck = storyDeck(personalWrap(source, "Sid").cards, "en");
+  assert.equal(storyLabel(deck[0]), "Sid's Fitness Wrapped for 2026");
+  const photo = {naturalWidth:800, naturalHeight:600} as HTMLImageElement;
+  for (const layout of ["Poster", "Race bib", "Receipt"] as const) {
+    paths.length = text.length = 0;
+    await renderImage(canvas, deck[0], {layout, tone:palette[4], photo});
+    assert.ok(paths.some(d => d.startsWith(logo)));
+    assert.deepEqual([...new Set(text)], ["Sid's", "Fitness", "Wrapped", "for 2026"]);
+  }
+  assert.equal(drawImage.mock.callCount(), 0);
+  text.length = 0;
+  const progress: number[] = [];
+  await saveVideo(deck, new AbortController().signal, p => progress.push(p), 4);
+  assert.equal(text[0], "Sid's");
+  let index = 0;
+  for (const slide of deck.slice(1)) {
+    index = text.indexOf(slide.title, index + 1);
+    assert.ok(index > 0, slide.scene.kind);
+  }
+  assert.equal(text.at(-1), "fit-wrapped.netlify.app");
+  assert.equal(progress.at(-1), 1);
+  assert.deepEqual(progress, [...progress].sort((a, b) => a - b));
 });
 
 test("the same sharp invitation QR survives Studio overrides, PNG and the last video frame", async t => {
@@ -181,7 +246,7 @@ for (const input of ["Sid", ""]) {
     for (const caption of ["Fit Wrapped","559,699","6,743","341.96 km"]) {
       assert.ok(text.includes(caption),caption);
     }
-    assert.equal(text.includes("Sid"), !!input);
+    assert.ok(!text.includes("Sid"));
     assert.ok(!text.some(s => s.includes("2026")));
     for (const slide of cards) {
       drawStoryFrame(c,slide,1);
@@ -379,7 +444,7 @@ test("the selected speed scales every exported slide and the video progress mete
   const { text } = environment(t);
   const signal = new AbortController().signal;
   const cards = [card, { ...card, title: "5 km" }];
-  for (const speed of [0.5, 1, 1.3, 2]) {
+  for (const speed of [0.5, 1, 1.3, 2, 3.7, 4]) {
     const progress: number[] = [];
     const start = performance.now();
     await saveVideo(cards, signal, p => progress.push(p), speed);
@@ -421,7 +486,7 @@ test("unsupported and empty video exports reject with an actionable message", as
   await assert.rejects(saveVideo([card], AbortSignal.abort(), () => {}), { name: "AbortError" });
 });
 
-test("names personalize the steps intro and Studio bylines, never slide footers or corners", async t => {
+test("names stay on the title and Studio bylines, never on illustrated metric cards", async t => {
   const { canvas, text, labels } = environment(t);
   const { cards } = highlights(summarize(demoDays())!, "2026", "en", copy("en"));
   const energy = summarize([{date:"2026-03-01", steps:0, missingSteps:true, kcal:78}])!;
@@ -430,14 +495,15 @@ test("names personalize the steps intro and Studio bylines, never slide footers 
   const hasName = () => text.splice(0).some(value => value.replaceAll("\u00a0", " ").includes(name));
   for (const card of named) {
     drawStoryFrame(storyContext(canvas)!, card, 0.5);
-    assert.equal(hasName(), card.scene.kind === "steps", card.scene.kind);
+    assert.equal(hasName(), false, card.scene.kind);
     await renderImage(canvas, card);
     if (card.scene.kind === "best") assert.ok(text.includes(copy("en").best));
-    assert.equal(hasName(), card.scene.kind === "steps", card.scene.kind);
+    assert.equal(hasName(), false, card.scene.kind);
   }
   await saveVideo(named, new AbortController().signal, () => {});
+  assert.ok(!hasName());
+  await renderImage(canvas, storyDeck(personalizeCards(cards, name), "en")[0]);
   assert.ok(hasName());
-  assert.ok(labels.filter(l => l.value.includes(name)).every(l => l.x === 540 && l.y === 200));
   assert.ok(!labels.some(l => l.value.includes("2026") && l.align === "right"));
   for (const layout of ["Poster", "Race bib", "Receipt"] as const) {
     await renderImage(canvas, { ...named[0], stats: [] }, { layout, tone: palette[0] });

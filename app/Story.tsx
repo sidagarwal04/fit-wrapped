@@ -3,7 +3,7 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type ReactElement } from "react";
 import { ChevronLeft, ChevronRight, Download, Film, Palette, Pause, Play, RotateCcw, Volume2, VolumeX, X } from "lucide-react";
 import { drawStoryFrame, saveImage, saveVideo, storyContext, storyLabel, type Design, type StoryCard } from "../lib/artwork";
-import type { Copy } from "../lib/copy";
+import { copy } from "../lib/copy";
 import { storyDeck } from "../lib/story-invite";
 import { createStoryMusic, slideDurationMs } from "../lib/story-music";
 import Studio from "./Studio";
@@ -33,12 +33,12 @@ function Music({ running }: { running: boolean }) {
   </button>;
 }
 
-type StoryProps = { cards: StoryCard[]; t: Copy; close: () => void } & (
+type StoryProps = { cards: StoryCard[]; locale: string; close: () => void } & (
   | { demoActions?: never; applyDesign: (design?: Design) => void }
   | { demoActions: ReactElement; applyDesign?: never }
 );
 
-export default function Story({ cards: source, t, close, demoActions, applyDesign }: StoryProps) {
+export default function Story({ cards: source, locale, close, demoActions, applyDesign }: StoryProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const meter = useRef<HTMLElement>(null);
@@ -52,10 +52,11 @@ export default function Story({ cards: source, t, close, demoActions, applyDesig
   const [studio, setStudio] = useState(false);
   const [progress, setProgress] = useState<number>();
   const [error, setError] = useState("");
-  const locale = typeof document === "undefined" ? "en" : document.documentElement.lang || "en";
+  const t = copy(locale);
   const cards = useMemo(() => storyDeck(source, locale), [source, locale]);
   const card = cards[index];
   const invitation = card.scene.kind === "invite";
+  const customizable = !invitation && card.scene.kind !== "title";
   const last = index === cards.length - 1;
   const running = playing && !studio;
   const speedText = `${speed.toLocaleString(locale)}×`;
@@ -157,7 +158,7 @@ export default function Story({ cards: source, t, close, demoActions, applyDesig
           if (e.key === "ArrowLeft" || e.key === "ArrowRight") e.stopPropagation();
         }}>
           <label>{t.speed}
-            <input type="range" min={0.5} max={2} step={0.1} value={speed} aria-valuetext={speedText}
+            <input type="range" min={0.5} max={4} step={0.1} value={speed} aria-valuetext={speedText}
               disabled={progress != null} onChange={e => setSpeed(e.currentTarget.valueAsNumber)}/>
           </label>
           <button aria-label={t.resetSpeed} title={t.resetSpeed} disabled={progress != null} onClick={() => setSpeed(1)}>
@@ -165,14 +166,14 @@ export default function Story({ cards: source, t, close, demoActions, applyDesig
           </button>
         </div>
         {demoActions ? <div className="fw-demo-actions">{demoActions}</div> : <div className="fw-exports">
-          {!invitation && <button className="action primary" disabled={progress != null} onClick={() => {setPlaying(false); setStudio(true);}}><Palette/>{t.design}</button>}
-          <button className={invitation ? "action primary" : "action"} onClick={() => {setPlaying(false); void saveImage(card).catch(e => setError(e.message));}}><Download/>{t.image}</button>
+          {customizable && <button className="action primary" disabled={progress != null} onClick={() => {setPlaying(false); setStudio(true);}}><Palette/>{t.design}</button>}
+          <button className={customizable ? "action" : "action primary"} onClick={() => {setPlaying(false); void saveImage(card).catch(e => setError(e.message));}}><Download/>{t.image}</button>
           {progress == null ? <button className="action" onClick={record}><Film/>{t.video}</button> :
             <button className="action" onClick={() => recording.current?.abort()}>{t.cancel} {progress}%</button>}
         </div>}
         {error && <p role="alert">{error}</p>}
       </div>
     </dialog>
-    {!demoActions && studio && <Studio card={card} storyLabel={t.stories} applyDesign={applyDesign} close={() => setStudio(false)}/>}
+    {!demoActions && studio && customizable && <Studio card={card} storyLabel={t.stories} applyDesign={applyDesign} close={() => setStudio(false)}/>}
   </>;
 }

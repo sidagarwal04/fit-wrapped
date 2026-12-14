@@ -5,6 +5,7 @@ import { drawInviteCode, inviteHost } from "./story-invite";
 // Scene identity follows the metric, even when a source skips half the deck.
 export type Scene =
   | { kind: "steps" | "distance" | "best" | "streak" | "workouts" | "time" | "energy" | "summary" | "invite" }
+  | { kind: "title"; lines: [string, string, string, string] }
   | { kind: "month"; daily: (number | null)[]; offset: number }
   | { kind: "weekday"; means: number[]; labels: string[]; top: number }
   | { kind: "style"; style: Recap["personality"] };
@@ -96,11 +97,15 @@ function heroHeading(c: C, card: StoryCard, headerColor: string, y: number, colo
   label(c, card.eyebrow, y, 68, color, width, 540, 750);
 }
 
-function heroTitle(c: C, value: string, y: number, size: number, color: string, width = 940) {
-  // Fit long localized names and date ranges before letting canvas condense the letters.
+// Fit long localized names and date ranges before letting canvas condense the letters.
+function fittedSize(c: C, value: string, size: number, width: number, minimum: number) {
   c.font = `900 ${size}px "Outfit Variable", sans-serif`;
   const fit = Math.round(size * width / c.measureText(value).width);
-  label(c, value, y, Math.max(80, Math.min(size, fit)), color, width);
+  return Math.max(minimum, Math.min(size, fit));
+}
+
+function heroTitle(c: C, value: string, y: number, size: number, color: string, width = 940) {
+  label(c, value, y, fittedSize(c, value, size, width, 80), color, width);
 }
 
 function stats(c: C, card: StoryCard, y: number, color: string, accent = color, labelSize = 39) {
@@ -139,16 +144,86 @@ function confetti(c: C, p: number, colors: string[], edgesOnly = false) {
   }
 }
 
+function title(c: C, card: StoryCard, scene: Extract<Scene,{kind:"title"}>, p: number) {
+  const [owner, first, second, period] = scene.lines;
+  box(c, gradient(c, 0, 1920, "#1d1467", "#4146ff", "#3722bd", "#18134a"), 0, 0, 1080, 1920);
+  // Sweeping track lanes wrap around the logo and reappear below the finish tape.
+  for (const y of [0, 1190]) {
+    c.save();
+    c.translate(0, y + 26 * wave(p));
+    for (const [color, width] of [[black,236], [pink,212], [black,134], ["#45edd2",110], [black,32]] as const) {
+      shape(c, "M-160 88 Q392 839 1230 66", null, color, width);
+    }
+    c.restore();
+  }
+  const pop = ease(p * 5);
+  c.save();
+  c.translate(540, 355 + 12 * wave(2*p));
+  const scale = .74 + .26 * pop;
+  c.scale(scale, scale);
+  star(c, black, 0, 0, 334, 14, .72, p * .45);
+  star(c, gold, 0, 0, 312, 14, .72, p * .45);
+  c.rotate(-.16 + .09 * wave(2*p) - .35 * (1 - pop));
+  box(c, black, -181, -181, 376, 391, 94);
+  brandIcon(c, -170, -170, 340/78);
+  c.restore();
+  star(c, paper, 159, 551, 86 + wave(3*p) * 20);
+  star(c, lime, 884, 132, 76, 4, .24, .18);
+  star(c, pink, 960, 573, 53, 7, .54, p);
+  if (card.demoLabel) {
+    box(c, paper, 44, 48, 246, 88, 44);
+    label(c, card.demoLabel, 92, 48, black, 210, 167, 800);
+  }
+
+  // Measure the complete badge, including possessives and joined Unicode glyphs.
+  c.save();
+  c.translate(540, 796);
+  c.rotate(-.065);
+  c.scale(scale, scale);
+  c.font = `900 132px "Outfit Variable", sans-serif`;
+  const measured = c.measureText(owner).width;
+  const w = Math.max(380, Math.min(810, measured) + 128);
+  const size = Math.min(132, Math.floor(132 * 810 / measured));
+  box(c, black, -w/2-10, -97, w+20, 212, 44);
+  box(c, pink, -w/2, -87, w, 174, 35);
+  label(c, owner, 1, Math.max(50, size), black, w-86, 0);
+  c.restore();
+
+  c.save();
+  c.translate(540, 1136);
+  c.scale(.86 + .14 * pop, .86 + .14 * pop);
+  c.transform(1, -.065, -.08, 1, 0, 0);
+  for (const [word, y, max, color] of [[first,-100,244,paper],[second,110,210,lime]] as const) {
+    const size = fittedSize(c, word, max, 948, 158);
+    label(c, word, y+17, size, black, 948, 0);
+    label(c, word, y, size, color, 948, 0);
+  }
+  c.restore();
+
+  c.save();
+  c.translate(540, 1510);
+  c.rotate(-.065);
+  box(c, black, -600, -106, 1200, 228);
+  box(c, paper, -600, -95, 1200, 190);
+  for (const side of [-1,1]) for (let i = 0; i < 16; i++) {
+    const x = 430 + (i % 4) * 47.5;
+    if ((i + Math.floor(i/4)) % 2) box(c, black, side*x, -95 + Math.floor(i/4)*47.5, side*47.5, 47.5);
+  }
+  label(c, period, 1, fittedSize(c, period, 139, 818, 68), black, 818, 0);
+  c.restore();
+  star(c, lime, 183, 1710, 78, 4, .26, -.16);
+  star(c, paper, 901, 1666, 58 + 14 * wave(3*p));
+}
+
 function steps(c: C, card: StoryCard, p: number) {
   box(c, gradient(c, 0, 1920, "#243cff", "#455dff", "#1919a4"), 0, 0, 1080, 1920);
   header(c, paper, card);
-  if (card.displayName) label(c, card.displayName, 200, 52, paper, 810, 540, 700);
   c.save();
-  c.translate(540, 415);
+  c.translate(540, 365);
   c.transform(1, -.075, -.18, 1, 0, 0);
-  label(c, card.title, 14, 241, black, 963, 0);
-  label(c, card.title, -4, 241, lime, 963, 0);
-  label(c, card.subtitle.toUpperCase(), 188, 96, paper, 800, 0);
+  label(c, card.title, 14, 267, black, 963, 0);
+  label(c, card.title, -4, 267, lime, 963, 0);
+  label(c, card.subtitle.toUpperCase(), 206, 104, paper, 800, 0);
   c.restore();
   c.save();
   c.translate(540, 1060);
@@ -592,6 +667,7 @@ export function drawScene(c: C, card: StoryCard, scene: Scene, progress: number)
   c.lineCap = "round";
   c.lineJoin = "round";
   switch (scene.kind) {
+    case "title": title(c,card,scene,progress); break;
     case "steps": steps(c,card,progress); break;
     case "distance": distance(c,card,progress); break;
     case "best": best(c,card,progress); break;
