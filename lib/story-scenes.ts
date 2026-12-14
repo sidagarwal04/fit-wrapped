@@ -1,6 +1,7 @@
 import type { StoryCard } from "./artwork";
 import type { Recap } from "./recap";
 import { drawInviteCode, inviteHost } from "./story-invite";
+import { frames, type AspectRatio } from "./story-size";
 
 // Scene identity follows the metric, even when a source skips half the deck.
 export type Scene =
@@ -145,7 +146,6 @@ function confetti(c: C, p: number, colors: string[], edgesOnly = false) {
 }
 
 function title(c: C, card: StoryCard, scene: Extract<Scene,{kind:"title"}>, p: number) {
-  const [owner, first, second, period] = scene.lines;
   box(c, gradient(c, 0, 1920, "#1d1467", "#4146ff", "#3722bd", "#18134a"), 0, 0, 1080, 1920);
   // Sweeping track lanes wrap around the logo and reappear below the finish tape.
   for (const y of [0, 1190]) {
@@ -156,6 +156,11 @@ function title(c: C, card: StoryCard, scene: Extract<Scene,{kind:"title"}>, p: n
     }
     c.restore();
   }
+  titleEmblem(c, card, p);
+  titleType(c, scene, p);
+}
+
+function titleEmblem(c: C, card: StoryCard, p: number) {
   const pop = ease(p * 5);
   c.save();
   c.translate(540, 355 + 12 * wave(2*p));
@@ -174,7 +179,12 @@ function title(c: C, card: StoryCard, scene: Extract<Scene,{kind:"title"}>, p: n
     box(c, paper, 44, 48, 246, 88, 44);
     label(c, card.demoLabel, 92, 48, black, 210, 167, 800);
   }
+}
 
+function titleType(c: C, scene: Extract<Scene,{kind:"title"}>, p: number) {
+  const [owner, first, second, period] = scene.lines;
+  const pop = ease(p * 5);
+  const scale = .74 + .26 * pop;
   // Measure the complete badge, including possessives and joined Unicode glyphs.
   c.save();
   c.translate(540, 796);
@@ -225,6 +235,12 @@ function steps(c: C, card: StoryCard, p: number) {
   label(c, card.title, -4, 267, lime, 963, 0);
   label(c, card.subtitle.toUpperCase(), 206, 104, paper, 800, 0);
   c.restore();
+  shoe(c, p);
+  for (let i = 0; i < 2; i++) box(c, paper, 70, 1530 + i * 13, 940, 4);
+  stats(c, card, 1670, paper, lime);
+}
+
+function shoe(c: C, p: number) {
   c.save();
   c.translate(540, 1060);
   c.rotate(-.35);
@@ -257,8 +273,6 @@ function steps(c: C, card: StoryCard, p: number) {
   star(c, paper, 142, 806, 73 + 12 * wave(3*p));
   star(c, lime, 915, 1260, 100, 4, .2, .15);
   star(c, pink, 855, 1390, 43);
-  for (let i = 0; i < 2; i++) box(c, paper, 70, 1530 + i * 13, 940, 4);
-  stats(c, card, 1670, paper, lime);
 }
 
 function distance(c: C, card: StoryCard, p: number) {
@@ -271,6 +285,11 @@ function distance(c: C, card: StoryCard, p: number) {
   header(c, paper, card);
   label(c, card.subtitle.toUpperCase(), 266, 70, "#ffc088", 908);
   label(c, card.title, 428, 189, paper);
+  sunset(c, p);
+  stats(c, card, 1687, paper, "#ffce8b");
+}
+
+function sunset(c: C, p: number) {
   const y = 944 + 180 * (1 - ease(3*p));
   c.save();
   c.beginPath();
@@ -305,7 +324,6 @@ function distance(c: C, card: StoryCard, p: number) {
     c.stroke();
   }
   box(c, gradient(c, 1450, 1600, "#120f3300", "#120f33"), 0, 1450, 1080, 470);
-  stats(c, card, 1687, paper, "#ffce8b");
 }
 
 function best(c: C, card: StoryCard, p: number) {
@@ -313,6 +331,14 @@ function best(c: C, card: StoryCard, p: number) {
   star(c, "#ffdf54", 540, 680, 1620, 29, .12, .16*p);
   confetti(c, p, ["#ff6c4e", "#623aff", paper, "#12b58e"]);
   box(c, gold, 0, 0, 1080, 158);
+  trophy(c, p);
+  ribbon(c, 1152, -.063, black, gold, card.subtitle);
+  box(c, paper, 0, 1288, 1080, 632);
+  heroHeading(c, card, black, 1440, "#6336ca");
+  heroTitle(c, card.title, 1590, 136, black);
+}
+
+function trophy(c: C, p: number) {
   c.save();
   c.translate(540, 598 + 35*wave(p));
   const scale = .68 + .32*ease(5*p);
@@ -335,10 +361,6 @@ function best(c: C, card: StoryCard, p: number) {
   c.restore();
   star(c, "#ffffff", 799, 330, 114 + wave(3*p)*28);
   star(c, paper, 185, 909, 73);
-  ribbon(c, 1152, -.063, black, gold, card.subtitle);
-  box(c, paper, 0, 1288, 1080, 632);
-  heroHeading(c, card, black, 1440, "#6336ca");
-  heroTitle(c, card.title, 1590, 136, black);
 }
 
 function month(c: C, card: StoryCard, scene: Extract<Scene,{kind:"month"}>, p: number) {
@@ -352,6 +374,11 @@ function month(c: C, card: StoryCard, scene: Extract<Scene,{kind:"month"}>, p: n
   }
   heroHeading(c, card, black, 220, "#50209a");
   heroTitle(c, card.title, 347, 146, black);
+  calendar(c, scene, p);
+  ribbon(c, 1675, .055, "#6024bc", paper, card.subtitle);
+}
+
+function calendar(c: C, scene: Extract<Scene,{kind:"month"}>, p: number) {
   c.save();
   c.translate(540, 1014);
   const scale = .89 + .11*ease(p*5);
@@ -380,15 +407,19 @@ function month(c: C, card: StoryCard, scene: Extract<Scene,{kind:"month"}>, p: n
   c.restore();
   star(c, paper, 116, 548, 96, 4, .23, .15);
   star(c, gold, 944, 1364, 92, 7, .48, p*.5);
-  ribbon(c, 1675, .055, "#6024bc", paper, card.subtitle);
 }
 
+const mint = "#67ffc7";
 function weekday(c: C, card: StoryCard, scene: Extract<Scene,{kind:"weekday"}>, p: number) {
-  const mint = "#67ffc7";
   box(c, "#081925", 0, 0, 1080, 1920);
   heroHeading(c, card, mint, 216, paper);
   heroTitle(c, card.title, 354, 170, mint);
   label(c, card.subtitle, 512, 75, paper);
+  equalizer(c, scene, p);
+  stats(c, card, 1680, paper, mint, 48);
+}
+
+function equalizer(c: C, scene: Extract<Scene,{kind:"weekday"}>, p: number) {
   const peak = scene.means[scene.top];
   for (let i = 0; i < 7; i++) {
     const x = 144 + i*132;
@@ -409,12 +440,20 @@ function weekday(c: C, card: StoryCard, scene: Extract<Scene,{kind:"weekday"}>, 
     const h = 18 + 50 * Math.abs(wave(i*.045+p*2)*wave(i*.014+p));
     box(c, mint, 64+i*10, 1540-h/2, 5,h,3);
   }
-  stats(c, card, 1680, paper, mint, 48);
 }
 
 function streak(c: C, card: StoryCard, p: number) {
   box(c, gradient(c, 0, 1920, "#1a1026","#5b1223","#ee3918"), 0,0,1080,1920);
   header(c, paper, card);
+  flame(c, p);
+  label(c, card.title, 1250, 215, "#601a2b");
+  label(c, card.title, 1236, 215, paper);
+  label(c, card.subtitle.toUpperCase(), 1426, 78, "#fff889");
+  box(c,"#280f20",0,1540,1080,380);
+  stats(c, card, 1660, paper, "#ff9955");
+}
+
+function flame(c: C, p: number) {
   for (let i=0;i<60;i++) {
     const x = (i*307)%1080 + wave(2*p+i*.1)*36;
     const y = 1220 - (i*413+p*1040)%1040;
@@ -437,11 +476,6 @@ function streak(c: C, card: StoryCard, p: number) {
   }
   shape(c, "M-46 -189 Q0 -121 46 -189", null, black, 19);
   c.restore();
-  label(c, card.title, 1250, 215, "#601a2b");
-  label(c, card.title, 1236, 215, paper);
-  label(c, card.subtitle.toUpperCase(), 1426, 78, "#fff889");
-  box(c,"#280f20",0,1540,1080,380);
-  stats(c, card, 1660, paper, "#ff9955");
 }
 
 function workouts(c: C, card: StoryCard, p: number) {
@@ -459,8 +493,14 @@ function workouts(c: C, card: StoryCard, p: number) {
   star(c, paper,540,y,545,11,.61,-.19*p);
   c.restore();
   header(c, black, card);
+  dumbbell(c, p, card.title);
+  ribbon(c, 1321,-.095,black,paper,card.subtitle.toUpperCase());
+  stats(c,card,1644,black);
+}
+
+function dumbbell(c: C, p: number, value?: string) {
   c.save();
-  c.translate(540,y + 46*wave(2*p));
+  c.translate(540,720 + 46*wave(2*p));
   c.rotate(-.27 + .11*wave(2*p));
   const scale = .75+.25*ease(5*p);
   c.scale(scale,scale);
@@ -479,18 +519,22 @@ function workouts(c: C, card: StoryCard, p: number) {
     c.restore();
   }
   box(c, black,-189,-167,378,334,63);
-  label(c, card.title, -4, 194, paper, 335, 0);
+  if (value) label(c, value, -4, 194, paper, 335, 0);
+  else star(c, gold, 0, 0, 127, 5, .53);
   c.restore();
   star(c, paper, 186,394,79);
   star(c, paper, 882,1007,90);
-  ribbon(c, 1321,-.095,black,paper,card.subtitle.toUpperCase());
-  stats(c,card,1644,black);
 }
 
 function time(c: C, card: StoryCard, p: number) {
   box(c, lime,0,0,1080,1920);
   header(c,black,card);
   label(c,card.subtitle.toUpperCase(),290,102,black);
+  stopwatch(c, p, card.title);
+  stats(c,card,1660,black);
+}
+
+function stopwatch(c: C, p: number, value?: string) {
   c.save();
   c.translate(540,997);
   c.rotate(-.17);
@@ -518,15 +562,27 @@ function time(c: C, card: StoryCard, p: number) {
   c.rotate(tau*(p*2+.12));
   box(c,"#ff614f",-10,-359,20,453,10);
   c.restore();
-  box(c,"#7361ff",-377,-124,754,248,53);
-  label(c,card.title,0,154,paper,713,0);
+  if (value) {
+    box(c,"#7361ff",-377,-124,754,248,53);
+    label(c,value,0,154,paper,713,0);
+  } else {
+    c.rotate(-.88 + .4*p);
+    box(c, "#7361ff", -25, -267, 50, 278, 25);
+    disc(c, paper, 0, 0, 53);
+    disc(c, "#ff614f", 0, 0, 28);
+  }
   c.restore();
-  stats(c,card,1660,black);
 }
 
 function energy(c: C, card: StoryCard, p: number) {
   box(c,gradient(c,0,1920,"#241250","#6819cf","#151246"),0,0,1080,1920);
   header(c,paper,card);
+  bolt(c, p);
+  label(c,card.title,1477,176,paper);
+  label(c,card.subtitle,1666,89,gold);
+}
+
+function bolt(c: C, p: number) {
   for (let i=0;i<19;i++) {
     c.save();
     c.translate(540,827);
@@ -542,8 +598,6 @@ function energy(c: C, card: StoryCard, p: number) {
   c.restore();
   star(c,paper,844,474,85);
   star(c,paper,199,1099,66);
-  label(c,card.title,1477,176,paper);
-  label(c,card.subtitle,1666,89,gold);
 }
 
 function style(c: C, card: StoryCard, scene: Extract<Scene,{kind:"style"}>, p: number) {
@@ -555,6 +609,17 @@ function style(c: C, card: StoryCard, scene: Extract<Scene,{kind:"style"}>, p: n
   box(c,black,-435,-623,922,1324,68);
   box(c,black,-461,-652,922,1324,68);
   box(c,paper,-444,-635,888,1290,53);
+  character(c, scene, p);
+  c.restore();
+  star(c,paper,103,479,98);
+  star(c,paper,941,1080,85);
+  heroHeading(c, card, black, 1200, "#6336ca", 780);
+  heroTitle(c,card.title,1310,106,black,780);
+  label(c,card.subtitle,1425,55,black,766,540,620);
+  stats(c,card,1680,black);
+}
+
+function character(c: C, scene: Extract<Scene,{kind:"style"}>, p: number) {
   box(c,black,-416,-607,832,838,38);
   for (let i=0;i<34;i++) {
     star(c, [pink,paper,"#83f7ff"][i%3], (i*173)%768-384, (i*301)%724-538, 14+10*wave(p*2+i*.35));
@@ -597,13 +662,6 @@ function style(c: C, card: StoryCard, scene: Extract<Scene,{kind:"style"}>, p: n
     c.restore();
   }
   shape(c,"M-83 118 Q0 188 87 106",null,black,22);
-  c.restore();
-  star(c,paper,103,479,98);
-  star(c,paper,941,1080,85);
-  heroHeading(c, card, black, 1200, "#6336ca", 780);
-  heroTitle(c,card.title,1310,106,black,780);
-  label(c,card.subtitle,1425,55,black,766,540,620);
-  stats(c,card,1680,black);
 }
 
 function summary(c: C, card: StoryCard, p: number) {
@@ -617,24 +675,29 @@ function summary(c: C, card: StoryCard, p: number) {
   heroHeading(c, card, paper, 220, lime);
   heroTitle(c,card.title,390,222,paper,932);
   ribbon(c,625,-.064,lime,black,card.subtitle);
-  const rows = Math.ceil(card.stats.length/2);
-  const h = Math.min(448,920/Math.max(1,rows));
-  const colors = ["#a997ff","#ff93c9","#55e5d8",gold,lime,"#ff835e"];
-  card.stats.forEach(({label: name,value},i) => {
-    const solo = i%2===0 && i===card.stats.length-1;
-    const x = solo ? 540 : 301 + (i%2)*478;
-    const y = 1270 + (Math.floor(i/2) - (rows-1)/2)*h;
-    const w = solo ? 936 : 458;
-    c.save();
-    c.translate(x,y+80*(1-ease(5*p-i*.18)));
-    box(c,colors[i],-w/2,10-h/2,w,h-20,46);
-    label(c,value,-29,104,black,w-52,0);
-    label(c,name,67,45,black,w-54,0,580);
-    c.restore();
-  });
+  tiles(c, card, p);
   for (let i=-1;i<31;i++) {
     box(c,paper,(i+2*p)*36,1760 + (i%2 ? 36 : 0),36,36);
   }
+}
+
+function tiles(c: C, card: StoryCard, p: number, width = 936, height = 920, fall = 80) {
+  const rows = Math.ceil(card.stats.length/2);
+  const h = Math.min(448,height/Math.max(1,rows));
+  const cell = (width - 20) / 2;
+  const colors = ["#a997ff","#ff93c9","#55e5d8",gold,lime,"#ff835e"];
+  card.stats.forEach(({label: name,value},i) => {
+    const solo = i%2===0 && i===card.stats.length-1;
+    const x = solo ? 540 : 540 + (i%2 ? 1 : -1) * (cell+20)/2;
+    const y = 1270 + (Math.floor(i/2) - (rows-1)/2)*h;
+    const w = solo ? width : cell;
+    c.save();
+    c.translate(x,y+fall*(1-ease(5*p-i*.18)));
+    box(c,colors[i],-w/2,10-h/2,w,h-20,46);
+    label(c,value,-29,Math.min(104, h*.41),black,w-52,0);
+    label(c,name,Math.min(67,h*.25),45,black,w-54,0,580);
+    c.restore();
+  });
 }
 
 function invite(c: C, card: StoryCard) {
@@ -661,12 +724,157 @@ function invite(c: C, card: StoryCard) {
   c.restore();
 }
 
+// Place a single illustration or type group, never a scaled portrait slide.
+// All groups keep their original proportions and share the same animation clock.
+function place(c: C, x: number, y: number, scale: number, sourceY: number, paint: () => void) {
+  c.save();
+  c.translate(x, y);
+  c.scale(scale, scale);
+  c.translate(-540, -sourceY);
+  paint();
+  c.restore();
+}
+
+function framedTitle(c: C, card: StoryCard, scene: Extract<Scene,{kind:"title"}>, p: number, wide: boolean) {
+  const { width, height } = frames[wide ? "16:9" : "1:1"];
+  box(c, gradient(c, 0, height, "#1d1467", "#4146ff", "#3722bd", "#18134a"), 0, 0, width, height);
+  const x = wide ? 1440 : 720, y = wide ? 507 : 326;
+  for (const [color, radius] of [[black, 572], [pink, 552], [black, 502], ["#45edd2", 484], [black, 426]] as const) {
+    disc(c, color, x, y, (radius + 12 * wave(p)) * (wide ? 1.12 : .93));
+  }
+  place(c, x, y, wide ? .92 : .75, 355, () => titleEmblem(c, card, p));
+  place(c, wide ? 505 : 720, wide ? 528 : 981, wide ? .80 : .73, 1200, () => titleType(c, scene, p));
+}
+
+function framedInvite(c: C, card: StoryCard, wide: boolean) {
+  const { width, height } = frames[wide ? "16:9" : "1:1"];
+  const x = wide ? 516 : 720, codeX = wide ? 1440 : 720, codeY = wide ? 510 : 750;
+  box(c, gradient(c, 0, height, "#2726ba", "#4b53ff", "#201466"), 0, 0, width, height);
+  star(c, "#ffffff12", codeX, codeY, 1290, 24, .32);
+  star(c, pink, wide ? 167 : 172, wide ? 186 : 655, 87, 8, .52, .18);
+  star(c, lime, wide ? 837 : 1272, wide ? 154 : 882, 78, 4, .26, .24);
+  star(c, gold, wide ? 760 : 1254, wide ? 238 : 564, 38);
+  brandIcon(c, wide ? x - 90 : 64, wide ? 94 : 64, wide ? 180/78 : 1.7);
+  const span = wide ? 882 : 1010;
+  label(c, card.title, wide ? 418 : 125, fittedSize(c, card.title, 150, span, 76), lime, span, x);
+  label(c, card.subtitle, wide ? 563 : 264, fittedSize(c, card.subtitle, 110, span, 70), paper, span, x);
+  // Draw directly on the frame grid. Position, module size and quiet zone
+  // remain pixel-aligned at both PNG and 2/3-scale movie resolution.
+  const r = wide ? 414 : 360;
+  box(c, black, codeX-r-12, codeY-r+6, 2*r+24, 2*r+24, 64);
+  box(c, "#ffffff", codeX-r, codeY-r, 2*r, 2*r, 54);
+  drawInviteCode(c, codeX, codeY, wide ? 21 : 18);
+  label(c, card.eyebrow, wide ? 734 : 1191, 54, paper, span, x, 700);
+  c.save();
+  c.translate(x, wide ? 886 : 1303);
+  c.rotate(-.035);
+  box(c, lime, -488, -63, 976, 126, 18);
+  label(c, inviteHost, 0, 78, black, 910, 0, 800);
+  c.restore();
+}
+
+function framedSummary(c: C, card: StoryCard, p: number, wide: boolean) {
+  const { width, height } = frames[wide ? "16:9" : "1:1"];
+  box(c, black, 0, 0, width, height);
+  header(c, paper, card);
+  const x = wide ? 470 : 720;
+  const titleY = wide ? 465 : 324;
+  label(c, card.eyebrow, wide ? 285 : 196, 66, lime, wide ? 820 : 1250, x, 750);
+  const span = wide ? 825 : 1250;
+  label(c, card.title, titleY, fittedSize(c, card.title, wide ? 222 : 160, span, 78), paper, span, x);
+  place(c, x, wide ? 721 : 488, wide ? .72 : .77, 0,
+    () => ribbon(c, 0, -.045, lime, black, card.subtitle));
+  place(c, wide ? 1430 : 720, wide ? 478 : 927, 1, 1270,
+    () => tiles(c, card, p, wide ? 860 : 1270, wide ? 840 : 670, 35));
+  for (let i=-1; i < width / 36; i++) {
+    box(c, paper, (i + 2*p) * 36, height - 138 + (i%2 ? 36 : 0), 36, 36);
+  }
+}
+
+// The regular metrics use the same two groups in both frames: side by side
+// for landscape, illustration above the numbers for square.
+const colors = {
+  steps: ["#243cff", "#1919a4", paper, lime],
+  distance: ["#140f42", "#502171", paper, "#ffce8b"],
+  best: ["#ffd635", "#ffad36", black, "#50209a"],
+  month: ["#ffabd1", "#ff80bc", black, "#50209a"],
+  weekday: ["#163648", "#081925", paper, mint],
+  streak: ["#1a1026", "#821f28", paper, "#ffce8b"],
+  workouts: ["#d9baff", "#ac82ff", black, "#41218e"],
+  time: ["#ebff9a", lime, black, "#4824ab"],
+  energy: ["#6819cf", "#151246", paper, gold],
+  style: ["#96fff6", "#ff95ce", black, "#50209a"],
+};
+
+function reflow(c: C, card: StoryCard, scene: Scene, p: number, wide: boolean) {
+  if (scene.kind === "title") return framedTitle(c, card, scene, p, wide);
+  if (scene.kind === "invite") return framedInvite(c, card, wide);
+  if (scene.kind === "summary") return framedSummary(c, card, p, wide);
+  const [from, to, fg, accent] = colors[scene.kind];
+  const { width, height } = frames[wide ? "16:9" : "1:1"];
+  box(c, gradient(c, 0, height, from, to), 0, 0, width, height);
+  const x = wide ? 1440 : 720, y = wide ? 507 : 430;
+  const scale = wide ? .82 : .58;
+  star(c, "#ffffff21", x, y, scale * 867, 19, .44, p*.2);
+  const art = (sourceY: number, paint: () => void, zoom = 1) => place(c, x, y, scale * zoom, sourceY, paint);
+  switch (scene.kind) {
+    case "steps": art(1060, () => {
+      c.beginPath();
+      c.roundRect(-20, 550, 1120, 1020, 138);
+      c.clip();
+      shoe(c, p);
+    }); break;
+    case "distance":
+      art(1075, () => {
+        c.beginPath();
+        c.roundRect(0, 540, 1080, 1080, 165);
+        c.clip();
+        box(c, gradient(c, 540, 1170, "#52209c", "#e74598", "#ff964d"), 0, 540, 1080, 1080);
+        sunset(c, p);
+      });
+      break;
+    case "best": art(592, () => trophy(c, p)); break;
+    case "month": art(1014, () => calendar(c, scene, p), .94); break;
+    case "weekday": art(1090, () => equalizer(c, scene, p)); break;
+    case "streak": art(613, () => flame(c, p)); break;
+    case "workouts": art(720, () => {
+      star(c, black, 540, 720, 555, 15, .64, .15*p);
+      star(c, gold, 540, 720, 526, 15, .64, .15*p);
+      dumbbell(c, p);
+    }); break;
+    case "time": art(960, () => stopwatch(c, p)); break;
+    case "energy": art(810, () => bolt(c, p), .92); break;
+    case "style": art(0, () => {
+      c.translate(540, 0);
+      c.rotate(.045 * wave(p) - .045);
+      box(c, paper, -446, -449, 892, 898, 68);
+      c.translate(0, 188);
+      character(c, scene, p);
+    }); break;
+  }
+  header(c, fg, card);
+  const heading = scene.kind === "best" || scene.kind === "weekday" || scene.kind === "month" || scene.kind === "style";
+  const center = wide ? 512 : 720;
+  const titleY = (wide ? 430 : 936) + (card.stats.length ? 0 : 80);
+  const span = wide ? 884 : 1240;
+  if (heading) label(c, card.eyebrow, titleY - (wide ? 155 : 125), 62, fg, span, center, 740);
+  const size = fittedSize(c, card.title, heading ? 150 : 218, span, 72);
+  label(c, card.title, titleY, size, accent, span, center);
+  label(c, card.subtitle, titleY + (heading ? 132 : 155), 78, fg, span, center, 770);
+  if (card.stats.length) {
+    const base = wide ? 842 : 1277;
+    box(c, fg+"55", center-span/2, base-113, span, 4);
+    place(c, center, base, wide ? .94 : 1.14, 0, () => stats(c, card, 0, fg, accent, 44));
+  }
+}
+
 /** Draw at a normalized time. The player, still image and video share the same coordinates. */
-export function drawScene(c: C, card: StoryCard, scene: Scene, progress: number) {
+export function drawScene(c: C, card: StoryCard, scene: Scene, progress: number, ratio: AspectRatio = "9:16") {
   c.save();
   c.lineCap = "round";
   c.lineJoin = "round";
-  switch (scene.kind) {
+  if (ratio !== "9:16") reflow(c, card, scene, progress, ratio === "16:9");
+  else switch (scene.kind) {
     case "title": title(c,card,scene,progress); break;
     case "steps": steps(c,card,progress); break;
     case "distance": distance(c,card,progress); break;

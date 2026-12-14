@@ -3,6 +3,8 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Check, CircleGauge, Download, ImagePlus, Layers, ReceiptText, RotateCcw, Share2, Sparkles, Ticket, X } from "lucide-react";
 import { downloadFile, palette, renderImage, storyLabel as describeCard, type StoryCard, type Design } from "../lib/artwork";
+import { frames, type AspectRatio } from "../lib/story-size";
+import RatioPicker, { type RatioProps } from "./RatioPicker";
 import { studioLabels } from "./studioLabels";
 import styles from "./studio.module.css";
 
@@ -12,28 +14,27 @@ const layouts = [
   { name: "Receipt", Icon: ReceiptText },
 ] as const;
 
-type Preview = { card: StoryCard; design: Design; file: File; shareable: boolean };
+type Preview = { card: StoryCard; design: Design; ratio: AspectRatio; file: File; shareable: boolean };
 
-export default function Studio({ card, storyLabel, applyDesign, close }: {
+export default function Studio({ card, storyLabel, applyDesign, close, locale, ratio, onRatioChange }: RatioProps & {
   card: StoryCard; storyLabel: string; applyDesign: (design?: Design) => void; close: () => void;
 }) {
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const picker = useRef<HTMLInputElement>(null);
-  const [labels, setLabels] = useState(() => studioLabels("en"));
+  const labels = studioLabels(locale);
   const [design, setDesign] = useState<Design>(card.design ?? { layout: "Story", tone: palette[0] });
   const [preview, setPreview] = useState<Preview>();
   const [message, setMessage] = useState("");
   const [loadingPhoto, setLoadingPhoto] = useState(false);
   const [sharing, setSharing] = useState(false);
-  const ready = preview?.card === card && preview.design === design && !loadingPhoto && !sharing;
+  const ready = preview?.card === card && preview.design === design && preview.ratio === ratio && !loadingPhoto && !sharing;
   const original = design.layout === "Story";
   const restore = card.design && (original || (design.layout === card.design.layout &&
     design.tone === card.design.tone && design.photo === card.design.photo));
 
   useLayoutEffect(() => {
-    setLabels(studioLabels(document.documentElement.lang));
     const modal = dialog.current!;
     const overflow = document.body.style.overflow;
     modal.showModal();
@@ -49,18 +50,18 @@ export default function Studio({ card, storyLabel, applyDesign, close }: {
     let current = true;
     const output = document.createElement("canvas");
     setMessage("");
-    renderImage(output, card, design).then(file => {
+    renderImage(output, card, design, ratio).then(file => {
       if (!current) return;
       const c = canvas.current?.getContext("2d");
       if (!c) throw new Error("Can’t display the preview in this browser.");
       c.drawImage(output, 0, 0);
       const shareable = typeof navigator.share === "function" && !!navigator.canShare?.({ files: [file] });
-      setPreview({ card, design, file, shareable });
+      setPreview({ card, design, ratio, file, shareable });
     }).catch(() => {
       if (current) setMessage("Couldn’t make the image. Try another photo or layout.");
     });
     return () => { current = false; };
-  }, [card, design]);
+  }, [card, design, ratio]);
 
   async function addPhoto(file: File) {
     if (!/^image\/(png|jpeg|webp|avif|heic|heif)$/i.test(file.type)) {
@@ -122,7 +123,7 @@ export default function Studio({ card, storyLabel, applyDesign, close }: {
           </button>
         </div>
         <div className={styles.stage}>
-          <canvas ref={canvas} width={1080} height={1920} role="img"
+          <canvas ref={canvas} {...frames[ratio]} role="img"
             aria-label={`${labels.preview}: ${describeCard(card)}`} />
         </div>
         <div className={styles.controls}>
@@ -178,6 +179,7 @@ export default function Studio({ card, storyLabel, applyDesign, close }: {
           </>}
         </div>
         <div className={styles.export}>
+          <RatioPicker locale={locale} ratio={ratio} onRatioChange={onRatioChange} disabled={sharing}/>
           <button type="button" className={styles.apply}
             disabled={!ready || (original && !card.design)}
             onClick={() => {

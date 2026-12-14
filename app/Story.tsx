@@ -6,11 +6,14 @@ import { drawStoryFrame, saveImage, saveVideo, storyContext, storyLabel, type De
 import { copy } from "../lib/copy";
 import { storyDeck } from "../lib/story-invite";
 import { createStoryMusic, slideDurationMs } from "../lib/story-music";
+import { videoSize, type AspectRatio } from "../lib/story-size";
+import RatioPicker from "./RatioPicker";
 import Studio from "./Studio";
 
-function Music({ running }: { running: boolean }) {
+function Music({ running, enabled, setEnabled }: {
+  running: boolean; enabled: boolean; setEnabled: (enabled: boolean) => void;
+}) {
   const [audio, setAudio] = useState<ReturnType<typeof createStoryMusic>>();
-  const [enabled, setEnabled] = useState(false);
   const [unavailable, setUnavailable] = useState(false);
   useEffect(() => () => audio?.close(), [audio]);
   useEffect(() => {
@@ -47,9 +50,12 @@ export default function Story({ cards: source, locale, close, demoActions, apply
   const recording = useRef<AbortController | null>(null);
   const [index, setIndex] = useState(0);
   const [playing, setPlaying] = useState(false);
+  const [music, setMusic] = useState(false);
   const [speed, setSpeed] = useState(1);
   const [finished, setFinished] = useState(false);
   const [studio, setStudio] = useState(false);
+  const [ratio, setRatio] = useState<AspectRatio>("9:16");
+  const sizing = { locale, ratio, onRatioChange: setRatio };
   const [progress, setProgress] = useState<number>();
   const [error, setError] = useState("");
   const t = copy(locale);
@@ -105,7 +111,7 @@ export default function Story({ cards: source, locale, close, demoActions, apply
     paint();
     if (running) frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [card, index, last, running]);
+  }, [card, index, last, running, ratio]);
 
   async function record() {
     const controller = new AbortController();
@@ -114,7 +120,7 @@ export default function Story({ cards: source, locale, close, demoActions, apply
     setProgress(0);
     setError("");
     try {
-      await saveVideo(cards,controller.signal, p => setProgress(Math.floor(100*p)), speed);
+      await saveVideo(cards, controller.signal, p => setProgress(Math.floor(100*p)), speed, music, ratio);
     } catch (error) {
       if (!controller.signal.aborted && error instanceof Error) setError(error.message);
     } finally {
@@ -129,12 +135,12 @@ export default function Story({ cards: source, locale, close, demoActions, apply
         if (e.key === "ArrowLeft") move(-1);
         if (e.key === "Escape") close();
       }}>
-      <div className="fw-preview" onTouchStart={e => { startX.current = e.touches[0].clientX; }}
+      <div className="fw-preview" data-ratio={ratio} onTouchStart={e => { startX.current = e.touches[0].clientX; }}
         onTouchEnd={e => {
           const diff = e.changedTouches[0].clientX - startX.current;
           if (Math.abs(diff) > 40) move(-Math.sign(diff));
         }}>
-        <canvas key={index} ref={canvas} width={720} height={1280} role="img"
+        <canvas key={index} ref={canvas} {...videoSize(ratio)} role="img"
           style={invitation ? { animation: "none" } : undefined}
           onContextMenu={demoActions ? e => e.preventDefault() : undefined}
           aria-label={storyLabel(card)} />
@@ -152,7 +158,7 @@ export default function Story({ cards: source, locale, close, demoActions, apply
           {last && finished ? <button aria-label={t.replay} onClick={() => { elapsed.current = 0; setFinished(false); setIndex(0); setPlaying(true); }}><RotateCcw/></button> :
             <button aria-label={playing ? t.pause : t.resume} onClick={() => setPlaying(!playing)}>{playing ? <Pause/> : <Play/>}</button>}
           <button disabled={last} aria-label={t.next} onClick={() => move(1)}><ChevronRight/></button>
-          <Music running={running}/>
+          <Music running={running} enabled={music} setEnabled={setMusic}/>
         </div>
         <div className="fw-speed" onKeyDown={e => {
           if (e.key === "ArrowLeft" || e.key === "ArrowRight") e.stopPropagation();
@@ -165,15 +171,16 @@ export default function Story({ cards: source, locale, close, demoActions, apply
             {speedText}<RotateCcw size={14} aria-hidden="true"/>
           </button>
         </div>
+        {!demoActions && <RatioPicker {...sizing} disabled={progress != null} />}
         {demoActions ? <div className="fw-demo-actions">{demoActions}</div> : <div className="fw-exports">
           {customizable && <button className="action primary" disabled={progress != null} onClick={() => {setPlaying(false); setStudio(true);}}><Palette/>{t.design}</button>}
-          <button className={customizable ? "action" : "action primary"} onClick={() => {setPlaying(false); void saveImage(card).catch(e => setError(e.message));}}><Download/>{t.image}</button>
+          <button className={customizable ? "action" : "action primary"} onClick={() => {setPlaying(false); void saveImage(card, ratio).catch(e => setError(e.message));}}><Download/>{t.image}</button>
           {progress == null ? <button className="action" onClick={record}><Film/>{t.video}</button> :
             <button className="action" onClick={() => recording.current?.abort()}>{t.cancel} {progress}%</button>}
         </div>}
         {error && <p role="alert">{error}</p>}
       </div>
     </dialog>
-    {!demoActions && studio && customizable && <Studio card={card} storyLabel={t.stories} applyDesign={applyDesign} close={() => setStudio(false)}/>}
+    {!demoActions && studio && customizable && <Studio {...sizing} card={card} storyLabel={t.stories} applyDesign={applyDesign} close={() => setStudio(false)}/>}
   </>;
 }

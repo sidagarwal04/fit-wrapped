@@ -3,6 +3,7 @@
 export const slideDurationMs = 5500;
 const beat = slideDurationMs / 8000;
 const rate = 24000;
+const level = .6;
 const tau = 2 * Math.PI;
 
 // Bass root, close-voiced keys and a sparse, answering melody (beat, MIDI note).
@@ -52,15 +53,21 @@ function renderLoop() {
 
   const kick = sample(.38, t => Math.sin(tau * (51 * t + 2.2 * (1 - Math.exp(-42 * t)))) *
     Math.min(1, t * 300) * Math.exp(-19 * t));
+  // The preview and the offline export must reproduce the same percussion.
+  let seed = 42;
+  function noiseSample() {
+    seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+    return seed / 2 ** 32 - .5;
+  }
   let previous = 0;
   const shaker = sample(.11, t => {
-    const noise = Math.random() - .5;
+    const noise = noiseSample();
     const high = noise - previous;
     previous = noise;
     return high * Math.min(1, t * 200) * Math.exp(-54 * t);
   });
   const snare = sample(.22, t => {
-    previous += .5 * (Math.random() - .5 - previous);
+    previous += .5 * (noiseSample() - previous);
     return (previous + .18 * Math.sin(tau * 185 * t)) * Math.min(1, t * 400) * Math.exp(-30 * t);
   });
 
@@ -86,6 +93,23 @@ function renderLoop() {
   return mix;
 }
 
+// Only the number of samples depends on the export speed. Use the original
+// sample clock and fade the two outer edges, never the internal loop points.
+export function* storySoundtrack(seconds: number) {
+  const loop = renderLoop();
+  const count = Math.round(seconds * rate);
+  const block = rate / 4;
+  for (let start = 0; start < count; start += block) {
+    const data = new Float32Array(Math.min(block, count - start));
+    for (let i = 0; i < data.length; i++) {
+      const n = start + i;
+      const fade = Math.min(1, n / (.025 * rate), (count - 1 - n) / (.1 * rate));
+      data[i] = loop[n % loop.length] * level * fade;
+    }
+    yield { data, sampleRate: rate, timestamp: start / rate };
+  }
+}
+
 export function createStoryMusic() {
   const audio = new AudioContext();
   const source = audio.createBufferSource();
@@ -109,7 +133,7 @@ export function createStoryMusic() {
   return {
     setPlaying(playing: boolean) {
       clearTimeout(suspend);
-      volume.gain.setTargetAtTime(playing ? .6 : 0, audio.currentTime, playing ? .12 : .012);
+      volume.gain.setTargetAtTime(playing ? level : 0, audio.currentTime, playing ? .12 : .012);
       if (playing) void audio.resume();
       else suspend = setTimeout(() => void audio.suspend(), 90);
     },

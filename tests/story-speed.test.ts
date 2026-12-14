@@ -30,6 +30,13 @@ test("demo and personal stories open with a localized speed slider and reset", a
       assert.equal(html.includes(`>${labels.design}</button>`), false);
       assert.equal(html.includes(`>${labels.image}</button>`), !demo);
       assert.equal(html.includes(`>${labels.video}</button>`), !demo);
+      const picker = html.match(/<fieldset class="fw-ratios".*?<\/fieldset>/)?.[0];
+      assert.equal(!!picker, !demo);
+      if (picker) {
+        assert.equal(picker.includes('aria-label="Aspect ratio"'), locale === "en");
+        assert.deepEqual([...picker.matchAll(/value="([^"]+)"/g)].map(m => m[1]), ["9:16", "16:9", "1:1"]);
+        assert.match(picker, /checked="" value="9:16"/);
+      }
       assert.ok(html.includes(`<label>${labels.speed}<input type="range"`), locale);
       const slider = html.match(/<input type="range"[^>]*>/)?.[0] ?? "";
       for (const attribute of ['min="0.5"', 'max="4"', 'step="0.1"', 'value="1"', 'aria-valuetext="1×"']) {

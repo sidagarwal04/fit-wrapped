@@ -58,11 +58,10 @@ export function storyDeck(cards: StoryCard[], locale: string): StoryCard[] {
 }
 
 let matrix: boolean[][] | undefined;
-export function drawInviteCode(c: CanvasRenderingContext2D, centerX: number, centerY: number) {
+export function drawInviteCode(c: CanvasRenderingContext2D, centerX: number, centerY: number, cell: 18 | 21 = 21) {
   // Snap both the origin and module size to multiples of three so the 2/3-scale
   // player and video never antialias adjacent modules into a grid of seams.
   matrix ??= encode(`https://${inviteHost}/`, { ecc: "Q", border: 0 }).data;
-  const cell = 21;
   const radius = 3 * Math.round(matrix.length * cell / 2 / 3);
   c.fillStyle = "#000";
   matrix.forEach((row, y) => row.forEach((dark, x) => {

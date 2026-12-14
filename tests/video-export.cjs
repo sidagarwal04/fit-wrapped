@@ -7,27 +7,105 @@ const { tmpdir } = require("node:os");
 const { join } = require("node:path");
 const { buildSync } = require("esbuild");
 const puppeteer = require("puppeteer-core");
+const { storySoundtrack } = require("tsx/cjs/api").require("../lib/story-music.ts", __filename);
 
 const bundle = buildSync({
   stdin: {
-    contents: `export * from "./lib/artwork"; export {storyDeck} from "./lib/story-invite"`,
+    contents: `
+      export * from "./lib/artwork";
+      export {storyDeck} from "./lib/story-invite";
+      export {default as Story} from "./app/Story";
+      export {createRoot} from "react-dom/client";
+      export {createElement} from "react";
+      export {Input, BlobSource, MP4, WEBM} from "mediabunny";`,
     resolveDir: process.cwd(),
   },
-  bundle: true, write: false, globalName: "stories", platform: "browser",
+  bundle: true, write: false, globalName: "stories", platform: "browser", jsx: "automatic", outfile: "stories.js",
 }).outputFiles[0].text;
 
-async function check(browser, mode, directory) {
+async function syntheticPage(browser) {
   const page = await browser.newPage();
-  const other = await browser.newPage();
-  await page.bringToFront();
   await page.setRequestInterception(true);
   page.on("request", req => req.respond({ contentType: "text/html", body: "<title>Synthetic story</title>" }));
   await page.goto("http://localhost:3000/");
+  await page.addScriptTag({ content: bundle });
+  return page;
+}
+
+// Exercise the actual button state while the preview is paused, not just the
+// export API. Intercept the two files in memory before the browser saves them.
+async function checkToggle(browser) {
+  const page = await syntheticPage(browser);
+  await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]);
+  await page.evaluate(() => {
+    const { Story, createRoot, createElement } = stories;
+    const cards = [{ scene: { kind: "distance" }, title: "10 km", subtitle: "Test", eyebrow: "Synthetic", stats: [] }];
+    createRoot(document.body).render(createElement(Story, { cards, locale: "en", close() {}, applyDesign() {} }));
+    const createURL = URL.createObjectURL.bind(URL);
+    URL.createObjectURL = file => { window.saved = file; return createURL(file); };
+    document.addEventListener("click", e => { if (e.target.download) e.preventDefault(); });
+  });
+  const toggle = "button[aria-label=Music]";
+  await page.waitForSelector(`${toggle}[aria-pressed=false]`);
+  for (const enabled of [true, false]) {
+    await page.click(toggle);
+    await page.waitForSelector(`${toggle}[aria-pressed="${enabled}"]`);
+    await page.evaluate(() => {
+      window.saved = null;
+      [...document.querySelectorAll("button")].find(b => b.textContent === "Save video").click();
+    });
+    await page.waitForFunction(() => window.saved || document.querySelector("[role=alert]"));
+    const count = await page.evaluate(async () => {
+      if (!window.saved) throw Error(document.querySelector("[role=alert]").textContent);
+      const { Input, BlobSource, MP4, WEBM } = stories;
+      const input = new Input({ source: new BlobSource(window.saved), formats: [MP4, WEBM] });
+      try { return (await input.getAudioTracks()).length; } finally { input.dispose(); }
+    });
+    assert.equal(count, Number(enabled));
+  }
+  console.log("Player Music toggle: enabled and muted downloads passed");
+  await page.close();
+}
+
+function checkMusic(file, duration) {
+  const bytes = execFileSync("ffmpeg", [
+    "-v", "error", "-xerror", "-i", file, "-map", "0:a:0", "-ac", "1", "-ar", "24000", "-f", "f32le", "-",
+  ], { maxBuffer: 4_000_000 });
+  const audio = new Float32Array(bytes.buffer, bytes.byteOffset, bytes.length / 4);
+  const seconds = audio.length / 24000;
+  // Decoders can expose up to one extra AAC or Opus block beyond the container edit.
+  assert.ok(Math.abs(seconds - duration) < .022, `${seconds}s decoded, expected ${duration}s`);
+  let minCorrelation = 1, squares = 0;
+  for (const { data, timestamp, sampleRate } of storySoundtrack(duration)) {
+    const start = timestamp * sampleRate;
+    if (data.length < 2400) continue;
+    let dot = 0, referencePower = 0, power = 0;
+    for (let i = 0; i < data.length; i++) {
+      const value = audio[start + i] ?? 0;
+      power += value ** 2;
+      dot += value * data[i];
+      referencePower += data[i] ** 2;
+    }
+    squares += power;
+    // Check every quarter-second, including the resume and 22-second loop seam.
+    const correlation = dot / Math.sqrt(power * referencePower);
+    assert.ok(correlation > .85, `Soundtrack drift or silence at ${timestamp}s: ${correlation}`);
+    minCorrelation = Math.min(minCorrelation, correlation);
+  }
+  const rms = Math.sqrt(squares / audio.length);
+  assert.ok(rms > .01 && rms < .5);
+  return { seconds, rms, minCorrelation };
+}
+
+async function check(browser, mode, directory, music, speed) {
+  const page = await syntheticPage(browser);
+  const other = await browser.newPage();
+  await page.bringToFront();
   const session = await page.createCDPSession();
   await session.send("Page.setDownloadBehavior", { behavior: "allow", downloadPath: directory });
-  await page.addScriptTag({ content: bundle });
-  const expected = await page.evaluate(async mode => {
+  const expected = await page.evaluate(async (mode, music, speed) => {
     const { saveVideo, palette, storyDeck, drawStoryFrame, storyContext } = stories;
+    window.AudioContext = undefined; // Offline exports never depend on live tab audio.
     if (mode.startsWith("recorder")) window.VideoEncoder = undefined;
     else {
       if (!window.VideoEncoder) throw Error("WebCodecs unavailable");
@@ -38,7 +116,12 @@ async function check(browser, mode, directory) {
       const supports = MediaRecorder.isTypeSupported.bind(MediaRecorder);
       MediaRecorder.isTypeSupported = type => type.includes("webm") && supports(type);
     }
-    if (mode === "webcodecs-webm") {
+    if (mode === "webcodecs-webm" && music) {
+      // Keep H.264 available: missing AAC alone must trigger the WebM/Opus fallback.
+      const supports = AudioEncoder.isConfigSupported.bind(AudioEncoder);
+      AudioEncoder.isConfigSupported = config => config.codec.startsWith("mp4a")
+        ? Promise.resolve({ supported: false }) : supports(config);
+    } else if (mode === "webcodecs-webm") {
       const supports = VideoEncoder.isConfigSupported.bind(VideoEncoder);
       VideoEncoder.isConfigSupported = config => config.codec.startsWith("avc")
         ? Promise.resolve({ supported: false }) : supports(config);
@@ -52,7 +135,7 @@ async function check(browser, mode, directory) {
       const controller = new AbortController();
       const result = await saveVideo(deck, controller.signal, p => {
         if (p > .05) controller.abort();
-      }, 4).then(() => "success", error => error.name);
+      }, 4, music).then(() => "success", error => error.name);
       if (result !== "AbortError") throw Error(`Unexpected cancellation: ${result}`);
     }
     const canvas = Object.assign(document.createElement("canvas"), { width: 36, height: 64 });
@@ -64,10 +147,10 @@ async function check(browser, mode, directory) {
     window.progress = [];
     window.visibility = [];
     document.addEventListener("visibilitychange", () => visibility.push(document.visibilityState));
-    saveVideo(deck, new AbortController().signal, p => progress.push(p), 4)
-      .catch(error => { window.failure = error.stack; });
+    saveVideo(deck, new AbortController().signal, p => progress.push(p), speed, music)
+      .catch(error => { window.failure = `${error.stack}\n${error.cause?.stack ?? ""}`; });
     return references;
-  }, mode);
+  }, mode, music, speed);
   const wait = async fraction => {
     await page.waitForFunction(p => window.failure || progress.at(-1) >= p, { polling: 10 }, fraction);
     assert.equal(await page.evaluate(() => window.failure), undefined);
@@ -87,24 +170,32 @@ async function check(browser, mode, directory) {
   assert.deepEqual(visibility, ["hidden", "visible"]);
   assert.deepEqual(progress, [...progress].sort((a,b) => a-b));
   const file = join(directory, `fit-wrapped.${mode.endsWith("webm") ? "webm" : "mp4"}`);
-  const { streams: [video], frames, format } = JSON.parse(execFileSync("ffprobe", [
-    "-v", "error", "-show_entries", "stream=width,height,codec_name:frame=pts_time:format=duration", "-of", "json", file,
+  const probe = JSON.parse(execFileSync("ffprobe", [
+    "-v", "error", "-show_entries", "stream=width,height,codec_name,codec_type:frame=pts_time,media_type:format=duration", "-of", "json", file,
   ]));
+  const { streams, format } = probe;
+  const video = streams.find(s => s.codec_type === "video");
+  const frames = probe.frames.filter(frame => frame.media_type === "video");
+  const duration = 3.7 * 4 / speed;
+  const codecs = streams.filter(s => s.codec_type === "audio").map(s => s.codec_name);
+  assert.deepEqual(codecs, music ? [mode.endsWith("webm") ? "opus" : "aac"] : []);
+  const sound = music ? checkMusic(file, duration) : "silent";
   assert.deepEqual([video.width, video.height], [720, 1280]);
-  assert.ok(Math.abs(Number(format.duration) - 3.7) < .01, format.duration);
+  assert.ok(Math.abs(Number(format.duration) - duration) < .01, format.duration);
   if (mode.startsWith("webcodecs")) {
-    assert.equal(frames.length, 111);
-    assert.equal(progress.length, 112);
+    assert.equal(frames.length, Math.ceil(duration * 30));
+    assert.equal(progress.length, frames.length + 1);
     frames.forEach((f,i) => assert.ok(Math.abs(f.pts_time - i/30) < .001));
   }
   const pixels = execFileSync("ffmpeg", [
-    "-v", "error", "-xerror", "-i", file, "-vf", "scale=36:64", "-fps_mode", "passthrough", "-pix_fmt", "rgb24", "-f", "rawvideo", "-",
-  ], { maxBuffer: 2_000_000 });
+    "-v", "error", "-xerror", "-i", file, "-an", "-vf", "scale=36:64", "-fps_mode", "passthrough",
+    "-enc_time_base", "1:1000000", "-pix_fmt", "rgb24", "-f", "rawvideo", "-",
+  ], { maxBuffer: 8_000_000 });
   const size = expected[0].length;
   assert.equal(pixels.length, frames.length * size);
   const checked = new Set();
   frames.forEach(({ pts_time }, i) => {
-    const position = Number(pts_time) / .925;
+    const position = Number(pts_time) / (3.7 / speed);
     if (i) assert.ok(pts_time - frames[i-1].pts_time > 0 && pts_time - frames[i-1].pts_time < .21);
     if (position % 1 < .2 || position % 1 > .9) return;
     const slide = Math.floor(position);
@@ -113,7 +204,7 @@ async function check(browser, mode, directory) {
     checked.add(slide);
   });
   assert.equal(checked.size, 4);
-  console.log(mode, video, `${frames.length} decoded frames, ${format.duration}s; hidden progress ${before.toFixed(2)} → ${after.toFixed(2)}`);
+  console.log(mode, speed, video.codec_name, codecs, sound, `${frames.length} decoded frames, ${format.duration}s; hidden progress ${before.toFixed(2)} → ${after.toFixed(2)}`);
   await page.close();
   await other.close();
 }
@@ -124,8 +215,10 @@ async function check(browser, mode, directory) {
   ] });
   const root = mkdtempSync(join(tmpdir(), "fit-wrapped-"));
   try {
-    for (const mode of ["webcodecs-mp4", "webcodecs-webm", "recorder-mp4", "recorder-webm"]) {
-      await check(browser, mode, mkdtempSync(join(root, mode)));
+    await checkToggle(browser);
+    for (const [mode, speed] of [["webcodecs-mp4", .5], ["webcodecs-webm", 1.3], ["recorder-mp4", 4], ["recorder-webm", 3.7]]) {
+      await check(browser, mode, mkdtempSync(join(root, mode)), true, speed);
+      await check(browser, mode, mkdtempSync(join(root, mode)), false, 4);
     }
   } finally {
     await browser.close();

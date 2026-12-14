@@ -1,5 +1,6 @@
 import { drawScene, type Scene } from "./story-scenes";
 import { inviteHost } from "./story-invite";
+import { canvasRatio, frames, videoSize, type AspectRatio } from "./story-size";
 
 export type StoryCard = {
   scene: Scene;
@@ -27,8 +28,7 @@ const ink = "#172944";
 const white = "#ffffff";
 const font = '"Outfit Variable", sans-serif';
 const mono = '"SFMono-Regular", Consolas, monospace';
-const width = 1080;
-const height = 1920;
+const { height } = frames["9:16"];
 
 export const palette = [
   { name: "Cobalt", color: "#1967e8", text: white },
@@ -126,7 +126,8 @@ function rings(c: Context, x: number, y: number, scale: number, dark: boolean, p
   c.restore();
 }
 
-function background(c: Context, { tone, photo }: Design) {
+function background(c: Context, { tone, photo, layout }: Design, ratio: AspectRatio) {
+  const { width, height } = frames[ratio];
   c.fillStyle = tone.color;
   c.fillRect(0, 0, width, height);
   if (photo) {
@@ -134,11 +135,18 @@ function background(c: Context, { tone, photo }: Design) {
     const w = photo.naturalWidth * scale;
     const h = photo.naturalHeight * scale;
     c.drawImage(photo, (width - w) / 2, (height - h) / 2, w, h);
-    const shade = c.createLinearGradient(0, 0, 0, height);
-    shade.addColorStop(0, "#09162bbc");
-    shade.addColorStop(0.27, "#09162b0f");
-    shade.addColorStop(0.5, "#09162bc9");
-    shade.addColorStop(1, "#09162bf5");
+    const wide = ratio === "16:9";
+    const shade = c.createLinearGradient(0, 0, wide ? width : 0, wide ? 0 : height);
+    if (wide && layout === "Poster") {
+      shade.addColorStop(0, "#09162bf5");
+      shade.addColorStop(.5, "#09162bc9");
+      shade.addColorStop(1, "#09162b0f");
+    } else {
+      shade.addColorStop(0, "#09162bbc");
+      shade.addColorStop(0.27, "#09162b0f");
+      shade.addColorStop(0.5, "#09162bc9");
+      shade.addColorStop(1, "#09162bf5");
+    }
     c.fillStyle = shade;
     c.fillRect(0, 0, width, height);
   }
@@ -166,22 +174,35 @@ function grid(c: Context, card: StoryCard, top: number, h: number, color: string
   });
 }
 
-function poster(c: Context, card: StoryCard, design: Design, progress = 1) {
+function poster(c: Context, card: StoryCard, design: Design, progress: number, ratio: AspectRatio) {
   const { tone, photo } = design;
   const fg = photo ? white : tone.text;
   const count = card.stats.length;
   const gridHeight = count === 0 ? 0 : count <= 3 ? 220 : count <= 6 ? 308 : 396;
-  const bottom = 1780 - gridHeight;
+  const wide = ratio === "16:9";
+  const square = ratio === "1:1";
+  const bottom = wide ? 835 - gridHeight / 2 : (square ? 1310 : 1780) - gridHeight;
   const center = Math.round((bottom - 470) / 2);
   const entrance = 1 - (1 - Math.min(1, progress * 4)) ** 3;
-  text(c, "Fit Wrapped", 540, 133, 620, 54, 800, fg);
-  if (photo) {
+  c.save();
+  if (square) c.translate(180, 0);
+  text(c, "Fit Wrapped", square ? 0 : 540, wide || square ? 82 : 133, 620, 54, 800, fg);
+  const phase = 0.18 + 0.82 * (0.82 * entrance + 0.18 * progress);
+  if (wide) {
+    rings(c, photo ? 1700 : 1460, photo ? 220 : 525, photo ? .42 : 1.12, fg === white, phase);
+  } else if (square) {
+    const radius = (bottom - 730) / 2;
+    rings(c, photo ? 1060 : 540, radius + 50, photo ? .34 : radius / 342, fg === white, phase);
+  } else if (photo) {
     rings(c, 830, bottom - 872, 0.54, true);
   } else {
-    rings(c, 540, center, (center - 208) / 342, fg === white, 0.18 + 0.82 * (0.82 * entrance + 0.18 * progress));
+    rings(c, 540, center, (center - 208) / 342, fg === white, phase);
   }
 
-  c.save();
+  if (wide) {
+    c.translate(65, 118);
+    c.scale(.88, .88);
+  }
   c.translate(0, 55 * (1 - entrance));
   const badge = photo ? tone.color : fg;
   c.font = `700 39px ${font}`;
@@ -210,17 +231,17 @@ function dashed(c: Context, x: number, y: number, w: number) {
   c.restore();
 }
 
-function barcode(c: Context, y: number) {
+function barcode(c: Context, y: number, height = 82) {
   // A decorative stripe pattern, never an encoding of personal information.
   for (let i = 0; i < 66; i++) {
     c.fillStyle = ink;
-    c.fillRect(210 + i * 10, y, [7, 2, 4, 8, 3, 6, 2][(i * i + Math.floor(i / 4)) % 7], 82);
+    c.fillRect(210 + i * 10, y, [7, 2, 4, 8, 3, 6, 2][(i * i + Math.floor(i / 4)) % 7], height);
   }
 }
 
-function bib(c: Context, card: StoryCard, { tone, photo }: Design) {
+function bib(c: Context, card: StoryCard, { tone, photo }: Design, portrait: boolean) {
   const fg = photo ? white : tone.text;
-  if (!photo) {
+  if (portrait && !photo) {
     rings(c, 982, 220, 1.82, fg === white);
     rings(c, 120, 1820, 1.4, fg === white);
   }
@@ -254,11 +275,16 @@ function bib(c: Context, card: StoryCard, { tone, photo }: Design) {
   c.restore();
 }
 
-function receipt(c: Context, card: StoryCard, { tone, photo }: Design) {
-  if (!photo) rings(c, 1040, 1720, 2.9, tone.text === white);
+function receiptHeight(card: StoryCard) {
+  return card.scene.kind === "weekday" && card.stats.length === 1 ? 196 : Math.min(card.stats.length * 103, 568);
+}
+
+function receipt(c: Context, card: StoryCard, { tone, photo }: Design, ratio: AspectRatio) {
+  if (ratio === "9:16" && !photo) rings(c, 1040, 1720, 2.9, tone.text === white);
+  const wide = ratio === "16:9";
   const weekday = card.scene.kind === "weekday" && card.stats.length === 1;
-  const statsHeight = weekday ? 196 : Math.min(card.stats.length * 103, 568);
-  const top = 482 - statsHeight / 2;
+  const statsHeight = wide ? 340 : receiptHeight(card);
+  const top = wide ? 500 : 482 - statsHeight / 2;
   const bottom = height - top;
   c.fillStyle = "#fffdf6";
   c.beginPath();
@@ -273,31 +299,40 @@ function receipt(c: Context, card: StoryCard, { tone, photo }: Design) {
     c.lineTo(x - 40, bottom);
   }
   c.fill();
-  rings(c, 540, top + 119, 0.19, false);
-  text(c, "FIT WRAPPED", 540, top + 236, 700, 66, 900, ink, "center", mono);
-  rect(c, tone.color, 204, top + 298, 672, 66, 3);
-  text(c, byline(card, card.eyebrow.toUpperCase()), 540, top + 332, 624, 34, 700, tone.text, "center", mono);
-  paragraph(c, card.title, top + 478, 714, 180, 96, 800, ink);
-  paragraph(c, card.subtitle, top + 644, 696, 130, 40, 500, ink);
-  dashed(c, 180, top + 732, 720);
+  // Shorten the header instead of shrinking six lines of receipt text to fit a wide video.
+  const compact = wide && card.stats.length > 0;
+  if (compact) {
+    rings(c, 253, top + 89, .13, false);
+    text(c, "FIT WRAPPED", 594, top + 89, 535, 57, 900, ink, "center", mono);
+  } else {
+    rings(c, 540, top + 119, 0.19, false);
+    text(c, "FIT WRAPPED", 540, top + 236, 700, 66, 900, ink, "center", mono);
+  }
+  const badge = top + (compact ? 153 : 298);
+  rect(c, tone.color, 204, badge, 672, 66, 3);
+  text(c, byline(card, card.eyebrow.toUpperCase()), 540, badge + 34, 624, 34, 700, tone.text, "center", mono);
+  paragraph(c, card.title, top + (compact ? 294 : 478), 714, compact ? 120 : 180, 96, 800, ink);
+  paragraph(c, card.subtitle, top + (compact ? 399 : 644), 696, compact ? 75 : 130, 40, 500, ink);
+  const start = top + (compact ? 460 : 742);
+  dashed(c, 180, start - 10, 720);
   if (weekday) {
-    grid(c, card, top + 742, statsHeight, ink, 720);
+    grid(c, card, start, statsHeight, ink, 720);
   } else if (card.stats.length) {
     const row = statsHeight / card.stats.length;
     card.stats.forEach(({ label, value }, i) => {
-      const y = top + 742 + (i + 0.5) * row;
+      const y = start + (i + 0.5) * row;
       const size = Math.min(40, row * 0.66);
       text(c, label, 186, y, 330, size, 400, ink, "left", mono);
       text(c, value, 894, y, 350, size, 700, ink, "right", mono);
     });
   }
-  if (card.stats.length) dashed(c, 180, bottom - 204, 720);
-  barcode(c, bottom - 146);
+  if (card.stats.length) dashed(c, 180, bottom - (compact ? 114 : 204), 720);
+  barcode(c, bottom - (compact ? 92 : 146), compact ? 52 : 82);
 }
 
-async function context(canvas: HTMLCanvasElement, scale = 1) {
-  canvas.width = width * scale;
-  canvas.height = height * scale;
+async function context(canvas: HTMLCanvasElement, size: { width: number; height: number }) {
+  canvas.width = size.width;
+  canvas.height = size.height;
   const c = storyContext(canvas);
   if (!c) throw new Error("Canvas is unavailable. Try another browser to export.");
   await document.fonts?.load(`800 60px ${font}`).catch(() => []); // Fall back to the system font.
@@ -306,23 +341,47 @@ async function context(canvas: HTMLCanvasElement, scale = 1) {
 
 export function storyContext(canvas: HTMLCanvasElement) {
   const c = canvas.getContext("2d", { alpha: false });
-  c?.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
+  const scale = canvas.width / frames[canvasRatio(canvas)].width;
+  c?.setTransform(scale, 0, 0, scale, 0, 0);
   return c;
 }
 
 // Studio supplies a draft override. Covers, playback and both exports use the applied design.
 export function drawStoryFrame(c: Context, card: StoryCard, progress: number, design = card.design) {
+  const ratio = canvasRatio(c.canvas);
   if (!design || design.layout === "Story" || card.scene.kind === "invite" || card.scene.kind === "title") {
-    return drawScene(c, card, card.scene, progress);
+    return drawScene(c, card, card.scene, progress, ratio);
   }
-  background(c, design);
-  if (design.layout === "Race bib") bib(c, card, design);
-  else if (design.layout === "Receipt") receipt(c, card, design);
-  else poster(c, card, design, progress);
+  background(c, design, ratio);
+  if (design.layout === "Poster") return poster(c, card, design, progress, ratio);
+  c.save();
+  const portrait = ratio === "9:16";
+  if (!portrait) {
+    // Frame the physical paper, not the original portrait background. Leave
+    // the other half of a wide frame for the user's photo or the activity rings.
+    const wide = ratio === "16:9";
+    const dark = design.tone.text === white;
+    if (!design.photo) {
+      if (wide) rings(c, 510, 510, 1.15, dark);
+      else {
+        rings(c, 1270, 230, 1.6, dark);
+        rings(c, 90, 1350, 1.35, dark);
+      }
+    }
+    const paperHeight = design.layout === "Race bib" ? (card.stats.length ? 1240 : 940)
+      : wide ? 920 : 956 + receiptHeight(card);
+    const scale = Math.min(wide ? 1 : 1.25, (wide ? 922 : 1260) / paperHeight);
+    c.translate(wide ? 1400 : 720, wide ? 515 : 690);
+    c.scale(scale, scale);
+    c.translate(-540, -960);
+  }
+  if (design.layout === "Race bib") bib(c, card, design, portrait);
+  else receipt(c, card, design, ratio);
+  c.restore();
 }
 
-export async function renderImage(canvas: HTMLCanvasElement, card: StoryCard, design?: Design): Promise<File> {
-  const c = await context(canvas);
+export async function renderImage(canvas: HTMLCanvasElement, card: StoryCard, design?: Design, ratio: AspectRatio = "9:16"): Promise<File> {
+  const c = await context(canvas, frames[ratio]);
   drawStoryFrame(c, card, 1, design);
   return new Promise((resolve, reject) => canvas.toBlob(blob => {
     if (!blob) reject(new Error("Couldn’t create the image. Try again without a photo."));
@@ -343,12 +402,12 @@ export function downloadFile(file: File) {
   }
 }
 
-export async function saveImage(card: StoryCard): Promise<void> {
-  downloadFile(await renderImage(document.createElement("canvas"), card));
+export async function saveImage(card: StoryCard, ratio: AspectRatio = "9:16"): Promise<void> {
+  downloadFile(await renderImage(document.createElement("canvas"), card, undefined, ratio));
 }
 
 export async function saveVideo(cards: StoryCard[], signal: AbortSignal,
-  onProgress: (fraction: number) => void, speed = 1): Promise<void> {
+  onProgress: (fraction: number) => void, speed = 1, music = false, ratio: AspectRatio = "9:16"): Promise<void> {
   signal.throwIfAborted();
   if (!cards.length) throw new Error("Choose at least one card to record.");
   if (!Number.isFinite(speed) || speed <= 0) throw new RangeError("Invalid playback speed.");
@@ -356,17 +415,19 @@ export async function saveVideo(cards: StoryCard[], signal: AbortSignal,
   signal.throwIfAborted();
   if (typeof document === "undefined") throw new Error(unsupported);
   const canvas = document.createElement("canvas");
-  const c = await context(canvas, 2 / 3);
+  const c = await context(canvas, videoSize(ratio));
+  const { width, height } = frames[ratio];
   signal.throwIfAborted();
 
-  const file = await exportVideo(canvas, cards.length, speed, signal, onProgress, (index, progress) => {
+  const file = await exportVideo(canvas, cards.length, speed, music, signal, onProgress, (index, progress) => {
     drawStoryFrame(c, cards[index], progress);
-    const w = 930 / cards.length;
+    const w = (width - 150) / cards.length;
+    const y = height - Math.round(height * .0365);
     cards.forEach((_, i) => {
       const x = 75 + i * w;
       const length = w * 0.92;
-      rect(c, "#858596aa", x, 1850, length, 9, 5);
-      if (i <= index) rect(c, white, x, 1850, length * (i === index ? progress : 1), 9, 5);
+      rect(c, "#858596aa", x, y, length, 9, 5);
+      if (i <= index) rect(c, white, x, y, length * (i === index ? progress : 1), 9, 5);
     });
     if (c.isContextLost?.()) throw new Error("Canvas is unavailable. Try another browser to export.");
   });

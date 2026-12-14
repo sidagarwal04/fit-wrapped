@@ -1,8 +1,9 @@
 import {
-  BlobSource, BufferTarget, CanvasSource, EncodedPacketSink, EncodedVideoPacketSource,
+  BlobSource, BufferTarget, CanvasSource, EncodedAudioPacketSource, EncodedPacketSink, EncodedVideoPacketSource,
   getFirstEncodableVideoCodec, Input, MP4, Mp4OutputFormat, Output, Quality, WEBM, WebMOutputFormat,
-  type EncodedPacket, type VideoSource,
+  type EncodedPacket, type VideoCodec, type VideoSource,
 } from "mediabunny";
+import { musicFormats, musicUnavailable, writeMusic } from "./video-music";
 
 const fps = 30;
 const secondsPerCard = 3.7;
@@ -12,16 +13,22 @@ export const unsupported = "This browser can’t record a story video. Save an i
 const failed = "Video recording failed. Close other apps and try again, or save a PNG.";
 
 type Render = (frame: number) => void;
+type MusicFormats = Awaited<ReturnType<typeof musicFormats>> | undefined;
 
-async function mux(source: VideoSource, mp4: boolean, signal: AbortSignal, write: () => Promise<void>) {
+async function mux(source: VideoSource, mp4: boolean, signal: AbortSignal, musicDuration: number | undefined,
+  write: () => Promise<void>) {
   const target = new BufferTarget();
   const output = new Output({ target, format: mp4 ? new Mp4OutputFormat() : new WebMOutputFormat() });
   output.addVideoTrack(source);
+  const codec = mp4 ? "aac" : "opus";
+  const audio = musicDuration ? new EncodedAudioPacketSource(codec) : undefined;
+  if (audio) output.addAudioTrack(audio);
   const cancel = () => { void output.cancel(); };
   signal.throwIfAborted();
   signal.addEventListener("abort", cancel);
   try {
     await output.start();
+    if (audio && musicDuration) await writeMusic(audio, codec, musicDuration, signal);
     await write();
     signal.throwIfAborted();
     await output.finalize();
@@ -35,7 +42,7 @@ async function mux(source: VideoSource, mp4: boolean, signal: AbortSignal, write
   }
 }
 
-export async function exportVideo(canvas: HTMLCanvasElement, cards: number, speed: number, signal: AbortSignal,
+export async function exportVideo(canvas: HTMLCanvasElement, cards: number, speed: number, music: boolean, signal: AbortSignal,
   onProgress: (fraction: number) => void, draw: (index: number, progress: number) => void) {
   // Round once for the whole movie, not per card (at 4× a card spans 27.75 frames).
   const frameCount = secondsPerCard * fps * cards / speed;
@@ -55,11 +62,16 @@ export async function exportVideo(canvas: HTMLCanvasElement, cards: number, spee
   };
 
   const quality = new Quality({ bitrate });
+  // Pick a playable pair, e.g. prefer WebM/Opus to silent MP4 when AAC is missing.
+  const formats = music ? await musicFormats() : undefined;
+  const candidates: VideoCodec[] = [];
+  if (!formats || formats.mp4) candidates.push("avc");
+  if (!formats || formats.webm) candidates.push("vp9", "vp8");
   const codec = typeof VideoFrame !== "undefined" && typeof VideoEncoder !== "undefined"
-    ? await getFirstEncodableVideoCodec(["avc", "vp9", "vp8"], {
+    ? await getFirstEncodableVideoCodec(candidates, {
       width: canvas.width, height: canvas.height, quality,
     }) : null;
-  if (!codec) return recordVisible(canvas, frames, duration, render, signal);
+  if (!codec) return recordVisible(canvas, frames, duration, render, signal, formats);
 
   // CanvasSource snapshots each drawing and applies encoder backpressure. A suspended
   // tab just stops submitting frames; the next timestamp never depends on wall time.
@@ -74,7 +86,7 @@ export async function exportVideo(canvas: HTMLCanvasElement, cards: number, spee
       encoded.add(index);
     },
   });
-  const file = await mux(source, codec === "avc", signal, async () => {
+  const file = await mux(source, codec === "avc", signal, music ? duration : undefined, async () => {
     for (let i = 0; i < frames; i++) {
       render(i);
       const start = i / fps;
@@ -86,10 +98,11 @@ export async function exportVideo(canvas: HTMLCanvasElement, cards: number, spee
   return file;
 }
 
-function recorderFor(stream: MediaStream) {
+function recorderFor(stream: MediaStream, music: MusicFormats) {
   const formats = ["video/mp4;codecs=avc1.42E01F", "video/mp4", "video/webm;codecs=vp9",
     "video/webm;codecs=vp8", "video/webm"];
   for (const mimeType of formats) {
+    if (music && !(mimeType.startsWith("video/mp4") ? music.mp4 : music.webm)) continue;
     if (!MediaRecorder.isTypeSupported(mimeType)) continue;
     try {
       return new MediaRecorder(stream, { mimeType, videoBitsPerSecond: bitrate });
@@ -97,7 +110,7 @@ function recorderFor(stream: MediaStream) {
       // Some browsers advertise the container without a usable encoder.
     }
   }
-  throw new Error(unsupported);
+  throw new Error(music ? musicUnavailable : unsupported);
 }
 
 function waitForVisible(signal: AbortSignal) {
@@ -118,7 +131,8 @@ function waitForVisible(signal: AbortSignal) {
 
 // MediaRecorder.pause() can leave gaps in presentation timestamps. End the
 // segment instead, then join only the visible portions without re-encoding.
-async function capture(canvas: HTMLCanvasElement, start: number, frames: number, render: Render, signal: AbortSignal) {
+async function capture(canvas: HTMLCanvasElement, start: number, frames: number, render: Render, signal: AbortSignal,
+  music: MusicFormats) {
   render(start);
   const stream = canvas.captureStream(fps);
   const listeners = new AbortController();
@@ -128,7 +142,7 @@ async function capture(canvas: HTMLCanvasElement, start: number, frames: number,
   let end = start;
   const chunks: Blob[] = [];
   try {
-    const active = recorderFor(stream);
+    const active = recorderFor(stream, music);
     recorder = active;
     await new Promise<void>((resolve, reject) => {
       let stopping = false;
@@ -189,9 +203,10 @@ function sameConfig(a: VideoDecoderConfig, b: VideoDecoderConfig) {
   return left.length === right.length && left.every((v, i) => v === right[i]);
 }
 
-async function recordVisible(canvas: HTMLCanvasElement, frames: number, duration: number, render: Render, signal: AbortSignal) {
+async function recordVisible(canvas: HTMLCanvasElement, frames: number, duration: number, render: Render, signal: AbortSignal,
+  music: MusicFormats) {
   if (!canvas.captureStream || typeof MediaRecorder === "undefined" || !MediaRecorder.isTypeSupported) {
-    throw new Error(unsupported);
+    throw new Error(music ? musicUnavailable : unsupported);
   }
   const packets: EncodedPacket[] = [];
   let source: EncodedVideoPacketSource | undefined;
@@ -203,7 +218,7 @@ async function recordVisible(canvas: HTMLCanvasElement, frames: number, duration
     await waitForVisible(signal);
     signal.throwIfAborted();
     if (document.hidden) continue;
-    const { end, blob } = await capture(canvas, start, frames, render, signal);
+    const { end, blob } = await capture(canvas, start, frames, render, signal, music);
     // A quick tab switch can stop capture before the first keyframe. Replay
     // just that sliver and leave enough frames for the final segment to start.
     const until = end === frames ? frames : Math.min(end, frames - captureWindow);
@@ -259,7 +274,7 @@ async function recordVisible(canvas: HTMLCanvasElement, frames: number, duration
   }
   if (!source || !packets.length) throw new Error(failed);
   const video = source;
-  return mux(video, mp4, signal, async () => {
+  return mux(video, mp4, signal, music ? duration : undefined, async () => {
     for (const packet of packets) {
       signal.throwIfAborted();
       await video.add(packet, packet === packets[0] ? { decoderConfig: config } : undefined);

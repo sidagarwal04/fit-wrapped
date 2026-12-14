@@ -8,6 +8,7 @@ import { highlights, periods } from "../lib/periods";
 import { personalWrap, personalizeCards } from "../lib/personalization";
 import { DAY, demoDays, iso, summarize, type Day } from "../lib/recap";
 import { storyDeck } from "../lib/story-invite";
+import { frames, ratios, videoSize } from "../lib/story-size";
 
 const card: StoryCard = {
   scene: { kind: "distance" },
@@ -44,6 +45,7 @@ function environment(t: TestContext, frameMs = 50) {
   const backgrounds: string[] = [];
   const stop = t.mock.fn();
   const ctx = {
+    get canvas() { return canvas; },
     setTransform: t.mock.fn(),
     scale() {}, translate(x:number, y:number) { moves.push([x,y]); }, rotate() {}, save() {}, restore() {}, setLineDash() {},
     beginPath() {}, closePath() {}, lineTo() {}, moveTo() {}, stroke() {}, arc() {},
@@ -81,6 +83,7 @@ function environment(t: TestContext, frameMs = 50) {
   const overrides = {
     document,
     VideoEncoder: undefined,
+    AudioEncoder: undefined,
     Path2D: class { constructor(readonly d:string) {} },
     MediaRecorder: class {
       static isTypeSupported(type: string) { return type === "video/webm;codecs=vp8"; }
@@ -354,6 +357,53 @@ test("a local landscape photo covers the entire story and crops from the center"
   assert.deepEqual(drawImage.mock.calls[0].arguments, [photo, -1380, 0, 3840, 1920]);
 });
 
+test("all formats keep localized scenes, aligned QR modules and full-bleed Studio photos", async t => {
+  const { canvas, text, drawImage, setTransform } = environment(t);
+  const fills = t.mock.method(canvas.getContext("2d")!, "fillRect");
+  const recap = summarize(demoDays())!;
+  const photo = { naturalWidth: 1200, naturalHeight: 1800 } as HTMLImageElement;
+  for (const ratio of ratios) {
+    const { width, height } = frames[ratio];
+    const video = videoSize(ratio);
+    assert.equal(video.width * video.height, 720 * 1280);
+    for (const locale of Object.keys(languages)) {
+      const { cards } = highlights(recap, "2026", locale, copy(locale));
+      const deck = storyDeck(personalizeCards(cards, "Alex"), locale);
+      for (const slide of deck) {
+        text.length = 0;
+        fills.mock.resetCalls();
+        Object.assign(canvas, video);
+        drawStoryFrame(storyContext(canvas)!, slide, .5);
+        assert.deepEqual(setTransform.mock.calls.at(-1)?.arguments, [2/3, 0, 0, 2/3, 0, 0]);
+        if (slide.scene.kind === "title") {
+          assert.ok(slide.scene.lines.every(line => text.includes(line)));
+        } else {
+          assert.ok(text.includes(slide.title));
+          assert.ok(text.includes(slide.subtitle) || text.includes(slide.subtitle.toUpperCase()));
+          for (const stat of slide.stats) assert.ok(text.includes(stat.value) && text.includes(stat.label));
+        }
+        if (slide.scene.kind === "invite") {
+          const modules = fills.mock.calls.map(call => call.arguments).filter(([, , w, h]) => w === h && w < width);
+          assert.ok(modules.length > 300);
+          assert.ok(modules.every(([x, y, w]) => [x, y, w].every(n => n % 3 === 0) &&
+            x >= 5*w && x <= width-6*w && y >= 5*w && y <= height-6*w));
+        }
+        const previewText = text.splice(0);
+        await renderImage(canvas, slide, undefined, ratio);
+        assert.deepEqual([canvas.width, canvas.height], [width, height]);
+        assert.deepEqual(text, previewText);
+      }
+    }
+    for (const layout of ["Poster", "Race bib", "Receipt"] as const) {
+      await renderImage(canvas, card, { layout, photo, tone: palette[1] }, ratio);
+      const [image, x, y, w, h] = drawImage.mock.calls.at(-1)!.arguments;
+      assert.equal(image, photo);
+      assert.ok(x <= 0 && y <= 0 && x+w >= width && y+h >= height);
+      assert.equal(w * photo.naturalHeight, h * photo.naturalWidth);
+    }
+  }
+});
+
 test("a personal wrap uses its applied style in the cover, player, PNG and entire video", async t => {
   const { canvas, text, backgrounds, drawImage, downloads, paths } = environment(t);
   const source = highlights(summarize(demoDays())!, "2026", "en", copy("en")).cards;
@@ -577,6 +627,18 @@ test("unsupported and empty video exports reject with an actionable message", as
   await assert.rejects(saveVideo([], signal, () => {}), /at least one card/);
   await assert.rejects(saveVideo([card], signal, () => {}), /Save an image/);
   await assert.rejects(saveVideo([card], AbortSignal.abort(), () => {}), { name: "AbortError" });
+});
+
+test("missing audio encoders never turn a music request into a silent download", async t => {
+  const { downloads, files, stop } = environment(t);
+  const signal = new AbortController().signal;
+  await assert.rejects(saveVideo([card], signal, () => {}, 4, true), /Turn off Music/);
+  assert.deepEqual(downloads, []);
+  assert.equal(stop.mock.callCount(), 0);
+  await saveVideo([card], signal, () => {}, 4, false);
+  const input = new Input({ source: new BlobSource(files[0]), formats: [WEBM] });
+  assert.equal(await input.getPrimaryAudioTrack(), null);
+  input.dispose();
 });
 
 test("names stay on the title and Studio bylines, never on illustrated metric cards", async t => {
