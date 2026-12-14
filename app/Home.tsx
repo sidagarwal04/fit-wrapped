@@ -20,6 +20,7 @@ import Dashboard, { type Account, type Tab } from "./Dashboard";
 import Faq from "./Faq";
 import Features from "./Features";
 import FitRecovery from "./FitRecovery";
+import FooterCredit from "./FooterCredit";
 import GoogleConnection from "./GoogleConnection";
 import Privacy from "./Privacy";
 import { privacyCopy } from "./privacy-copy";
@@ -413,7 +414,8 @@ export default function Home({ configured, syncEnabled = false, automatic = fals
         <Features t={t}/>
         <Faq locale={locale} automatic={automatic}/>
       </main>}
-    <footer className="shell"><span>Fit Wrapped · Sid Agarwal</span>
+    <footer className="shell">
+      <FooterCredit locale={locale}/>
       <button aria-haspopup="dialog" onClick={() => setPanel("privacy")}>{t.privacy}</button>
       <button aria-haspopup="dialog" onClick={() => setPanel("terms")}>{t.terms}</button>
     </footer>
