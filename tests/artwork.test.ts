@@ -1,5 +1,6 @@
 import test, { type TestContext } from "node:test";
 import assert from "node:assert/strict";
+import { BlobSource, BufferTarget, EncodedPacket, EncodedPacketSink, EncodedVideoPacketSource, Input, Output, WEBM, WebMOutputFormat } from "mediabunny";
 import { encode } from "uqr";
 import { drawStoryFrame, palette, renderImage, saveImage, saveVideo, storyContext, storyLabel, type StoryCard } from "../lib/artwork";
 import { copy, languages } from "../lib/copy";
@@ -17,12 +18,29 @@ const card: StoryCard = {
   stats: [{ label: "Time", value: "57:00" }, { label: "Pace", value: "5:35/km" }],
 };
 
-function environment(t: TestContext, frameMs = 1000) {
+// Real container and timestamps, synthetic VP8 payloads. The browser check
+// separately decodes actual canvas recordings.
+async function recording(ms: number) {
+  const target = new BufferTarget();
+  const output = new Output({ target, format: new WebMOutputFormat() });
+  const source = new EncodedVideoPacketSource("vp8");
+  output.addVideoTrack(source);
+  await output.start();
+  for (let i = 0; i < ms * 30 / 1000; i++) {
+    const packet = new EncodedPacket(new Uint8Array([0, 0, 0, 157, 1, 42, 208, 2, 0, 5]), "key", i / 30, 1 / 30);
+    await source.add(packet, { decoderConfig: { codec: "vp8", codedWidth: 720, codedHeight: 1280 } });
+  }
+  await output.finalize();
+  return new Blob([target.buffer!], { type: "video/webm" });
+}
+
+function environment(t: TestContext, frameMs = 50) {
   const text: string[] = [];
   const labels: {value:string; x:number; y:number; align:string}[] = [];
   const paths: string[] = [];
   const moves: number[][] = [];
   const downloads: string[] = [];
+  const files: Blob[] = [];
   const backgrounds: string[] = [];
   const stop = t.mock.fn();
   const ctx = {
@@ -43,7 +61,10 @@ function environment(t: TestContext, frameMs = 1000) {
   };
   const canvas = {
     getContext: () => ctx,
-    captureStream: () => ({ getTracks: () => [{ stop }] }),
+    captureStream: () => {
+      const track = Object.assign(new EventTarget(), { stop });
+      return { getTracks: () => [track] };
+    },
     toBlob: (callback: BlobCallback) => callback(new Blob(["png"])),
   } as unknown as HTMLCanvasElement;
   const link = { download: "", click() { downloads.push(this.download); }, remove() {} };
@@ -54,20 +75,23 @@ function environment(t: TestContext, frameMs = 1000) {
   });
   let now = 0;
   t.mock.method(performance, "now", () => now);
-  t.mock.method(URL, "createObjectURL", () => "blob:artwork");
+  t.mock.method(URL, "createObjectURL", (file: Blob) => { files.push(file); return "blob:artwork"; });
   t.mock.method(globalThis, "setTimeout", () => 0);
+  const capture = { limit: Infinity };
   const overrides = {
     document,
+    VideoEncoder: undefined,
     Path2D: class { constructor(readonly d:string) {} },
     MediaRecorder: class {
       static isTypeSupported(type: string) { return type === "video/webm;codecs=vp8"; }
       state = "inactive";
       onstop?: () => void;
       ondataavailable?: (event: { data: Blob }) => void;
-      start() { this.state = "recording"; }
-      stop() {
+      began = 0;
+      start() { this.state = "recording"; this.began = now; }
+      async stop() {
         this.state = "inactive";
-        this.ondataavailable?.({ data: new Blob(["story"], { type: "video/webm" }) });
+        if (this.began !== now) this.ondataavailable?.({ data: await recording(Math.min(capture.limit, now - this.began)) });
         this.onstop?.();
       }
     },
@@ -84,7 +108,12 @@ function environment(t: TestContext, frameMs = 1000) {
       else Reflect.deleteProperty(globalThis, name);
     });
   }
-  return { text, labels, paths, moves, downloads, backgrounds, canvas, stop, document, drawImage: ctx.drawImage, setTransform: ctx.setTransform };
+  function visibility(hidden: boolean) {
+    document.hidden = hidden;
+    document.dispatchEvent(new Event("visibilitychange"));
+  }
+  return { text, labels, paths, moves, downloads, files, capture, backgrounds, canvas, stop, document, visibility,
+    advance: (ms: number) => { now += ms; }, drawImage: ctx.drawImage, setTransform: ctx.setTransform };
 }
 
 // Observe fills, not Path2D construction: the scene renderer caches its outlines.
@@ -448,10 +477,10 @@ test("the selected speed scales every exported slide and the video progress mete
     const progress: number[] = [];
     const start = performance.now();
     await saveVideo(cards, signal, p => progress.push(p), speed);
-    // The fake recorder ticks once per second.
+    // The fake recorder polls every 50 ms; the muxed timeline trims the last tick.
     const duration = 3.7 * cards.length / speed;
-    assert.equal(performance.now() - start, Math.ceil(duration) * 1000);
-    assert.ok(Math.abs(progress[1] - 1 / duration) < 1e-9);
+    assert.equal(performance.now() - start, Math.ceil(Math.ceil(duration * 30) / 1.5) * 50);
+    assert.ok(Math.abs(progress[1] - 1 / (duration * 30)) < 1e-9);
     assert.equal(progress.at(-1), 1);
     assert.ok(text.includes(card.title) && text.includes("5 km"));
     text.length = 0;
@@ -469,12 +498,76 @@ test("cancellation stops recording without downloading partial video", async t =
   assert.equal(stop.mock.callCount(), 1);
 });
 
-test("the recorder does not silently skip slides when the tab is hidden", async t => {
-  const { document, downloads, stop } = environment(t);
-  await assert.rejects(saveVideo([card], new AbortController().signal, () => {
-    document.hidden = true;
-    document.dispatchEvent(new Event("visibilitychange"));
-  }), /Keep this tab visible/);
+test("fallback joins visible segments across tab switches without adding hidden time", async t => {
+  const { files, downloads, stop, text, advance, visibility } = environment(t);
+  const progress: number[] = [];
+  const cards = [card, { ...card, title: "Final" }];
+  let transitions = 0;
+  await saveVideo(cards, new AbortController().signal, p => {
+    progress.push(p);
+    if (transitions < 2 && p > (transitions + 1) / 3) {
+      transitions++;
+      visibility(true);
+      setImmediate(() => {
+        advance(60_000);
+        visibility(false);
+      });
+    }
+  }, 4);
+  assert.deepEqual(progress, [...progress].sort((a,b) => a - b));
+  assert.ok(text.indexOf("Final") > text.indexOf(card.title));
+  assert.deepEqual(downloads, ["fit-wrapped.webm"]);
+  assert.equal(stop.mock.callCount(), 3);
+  const input = new Input({ source: new BlobSource(files[0]), formats: [WEBM] });
+  const track = (await input.getPrimaryVideoTrack())!;
+  const packets = await Array.fromAsync(new EncodedPacketSink(track).packets());
+  assert.ok(Math.abs(await input.computeDuration() - 1.85) < 0.002);
+  for (let i = 1; i < packets.length; i++) {
+    const delta = packets[i].timestamp - packets[i-1].timestamp;
+    assert.ok(delta > 0 && delta < 0.05);
+  }
+  input.dispose();
+});
+
+test("the fallback waits if hidden at start, and can be canceled while paused", async t => {
+  const { visibility, downloads, stop } = environment(t);
+  const controller = new AbortController();
+  visibility(true);
+  const work = saveVideo([card], controller.signal, p => {
+    if (p > 0) {
+      visibility(true);
+      setImmediate(() => controller.abort());
+    }
+  });
+  await new Promise<void>(resolve => setImmediate(resolve));
+  assert.equal(stop.mock.callCount(), 0);
+  visibility(false);
+  await assert.rejects(work, { name: "AbortError" });
+  assert.deepEqual(downloads, []);
+  assert.equal(stop.mock.callCount(), 1);
+});
+
+test("a rapid hide and a suspended animation callback cannot skip the story", async t => {
+  const { advance, visibility, stop, text, downloads } = environment(t);
+  let dropped = false;
+  await saveVideo([card, { ...card, title: "Final" }], new AbortController().signal, p => {
+    if (!p) {
+      visibility(true);
+      setImmediate(() => visibility(false));
+    } else if (!dropped && p > .25) {
+      dropped = true;
+      advance(5000);
+    }
+  }, 4);
+  assert.equal(stop.mock.callCount(), 3);
+  assert.ok(text.indexOf("Final") > text.indexOf(card.title));
+  assert.deepEqual(downloads, ["fit-wrapped.webm"]);
+});
+
+test("a truncated recorder result cannot be downloaded as a complete movie", async t => {
+  const { capture, downloads, stop } = environment(t);
+  capture.limit = 300;
+  await assert.rejects(saveVideo([card], new AbortController().signal, () => {}), /recording failed/);
   assert.deepEqual(downloads, []);
   assert.equal(stop.mock.callCount(), 1);
 });

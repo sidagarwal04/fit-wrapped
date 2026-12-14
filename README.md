@@ -94,12 +94,13 @@ Each fresh login grants at most 20 minutes of write/delete access, split between
 - **My Fit Wrapped → Achievements** shows the highest step and workout tiers reached in the selected period, dated to the day each threshold was crossed. A 10,000-step streak needs at least two consecutive recorded days. The Year view compares recorded step totals by calendar month, including partial months, only when at least two months have step data and one leads outright.
 - Distance badges count whole equivalents of the longest standard road distance reached (5 km, 10 km, half marathon at 21.0975 km, marathon at 42.195 km; World Athletics Technical Rule 55.1). Only recorded daily distances count. They don’t imply a race finish or add workout distances on top of daily totals.
 - **Customize** lets you download or share one slide as a poster, race bib or receipt. Choose **Apply to all slides** to use that layout, color and optional photo for the selected period’s cover, playback, PNGs and video. Reopen **Customize** and choose **Restore original slides** to bring back the illustrations. Designs and photos stay in memory until you refresh, exit or import again.
-- Video exports require canvas capture and MediaRecorder. Keep the tab visible during export.
+- Video exports run locally. You can switch tabs or minimize the window. Browsers with WebCodecs can keep encoding in the background; if the browser suspends work or uses the MediaRecorder fallback, export resumes when you return. Leave the tab open until the download starts.
 - The manifest declares shortcuts to **My Fit Wrapped** and **Workouts** for supporting installed browsers. They are not native iOS widgets. The interface includes 11 languages; legal notices, some error text and uncommon activity names remain in English.
 
 ## Checks and launch
 
 - `npm test` runs deterministic recap, import, export, achievement, navigation, localization and mocked Google API tests. It does not contact Google.
+- `tests/video-export.cjs` switches tabs during synthetic WebCodecs and MediaRecorder exports, then checks the downloaded MP4 and WebM files with FFmpeg. Run the command at the top of the file with Chrome, `ffmpeg` and `ffprobe` installed.
 - `tests/dashboard-import.cjs` exercises the rendered sign-in choice, two-day cold return, focus and visibility, failure, opt-out, stale requests and logout using synthetic data. Run the command at the top of that file; no server or Google account needed.
 - `tests/faq-hydration.cjs` checks that Chrome keeps the server-rendered FAQ on `/` and a mocked `/#connected` return. Run the command at the top of the file with the local server running. If only an existing development tab reports a mismatch after edits, hard-reload that tab to fetch matching HTML and scripts. Don't clear site data: it can contain imported activity.
 - `npm run typecheck` and `npm run build` check the application. `npm start` serves a production build.

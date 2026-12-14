@@ -347,36 +347,19 @@ export async function saveImage(card: StoryCard): Promise<void> {
   downloadFile(await renderImage(document.createElement("canvas"), card));
 }
 
-const unsupported = "This browser can’t record a story video. Save an image or try a newer browser.";
-
-function recorderFor(stream: MediaStream) {
-  const formats = ["video/mp4;codecs=avc1.42E01F", "video/mp4", "video/webm;codecs=vp9",
-    "video/webm;codecs=vp8", "video/webm"];
-  for (const mimeType of formats) {
-    if (!MediaRecorder.isTypeSupported(mimeType)) continue;
-    try {
-      return new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 4_000_000 });
-    } catch {
-      // Some browsers advertise the container without a usable encoder.
-    }
-  }
-  throw new Error(unsupported);
-}
-
 export async function saveVideo(cards: StoryCard[], signal: AbortSignal,
   onProgress: (fraction: number) => void, speed = 1): Promise<void> {
   signal.throwIfAborted();
   if (!cards.length) throw new Error("Choose at least one card to record.");
   if (!Number.isFinite(speed) || speed <= 0) throw new RangeError("Invalid playback speed.");
-  if (typeof MediaRecorder === "undefined" || !MediaRecorder.isTypeSupported) throw new Error(unsupported);
+  const { exportVideo, unsupported } = await import("./video-export");
+  signal.throwIfAborted();
+  if (typeof document === "undefined") throw new Error(unsupported);
   const canvas = document.createElement("canvas");
-  if (!canvas.captureStream) throw new Error(unsupported);
   const c = await context(canvas, 2 / 3);
   signal.throwIfAborted();
 
-  const seconds = 3.7 / speed;
-  const fps = 30;
-  function frame(index: number, progress: number) {
+  const file = await exportVideo(canvas, cards.length, speed, signal, onProgress, (index, progress) => {
     drawStoryFrame(c, cards[index], progress);
     const w = 930 / cards.length;
     cards.forEach((_, i) => {
@@ -385,73 +368,9 @@ export async function saveVideo(cards: StoryCard[], signal: AbortSignal,
       rect(c, "#858596aa", x, 1850, length, 9, 5);
       if (i <= index) rect(c, white, x, 1850, length * (i === index ? progress : 1), 9, 5);
     });
-  }
-
-  frame(0, 0);
-  const stream = canvas.captureStream(fps);
-  try {
-    const recorder = recorderFor(stream);
-    const chunks: Blob[] = [];
-    const failed = "Video recording failed. Close other apps and try again, or save a PNG.";
-    const listeners = new AbortController();
-    let animation = 0;
-    try {
-      await new Promise<void>((resolve, reject) => {
-        let finished = false;
-        let lastFrame = 0;
-        function checkVisibility() {
-          if (document.hidden) reject(new Error("Recording interrupted. Keep this tab visible while exporting."));
-        }
-        if (document.hidden) return checkVisibility();
-        signal.addEventListener("abort", () => reject(signal.reason), { signal: listeners.signal });
-        document.addEventListener("visibilitychange", checkVisibility, { signal: listeners.signal });
-        recorder.ondataavailable = event => {
-          if (event.data.size) chunks.push(event.data);
-        };
-        recorder.onerror = () => reject(new Error(failed));
-        recorder.onstop = () => finished ? resolve() : reject(new Error(failed));
-        try {
-          recorder.start();
-        } catch {
-          reject(new Error(failed));
-          return;
-        }
-        const start = performance.now();
-        onProgress(0);
-        function tick(now: number) {
-          try {
-            const frameNumber = Math.floor((now - start) * fps / 1000);
-            const elapsed = frameNumber / (seconds * fps);
-            if (elapsed >= cards.length) {
-              finished = true;
-              recorder.stop();
-              return;
-            }
-            if (frameNumber > lastFrame) {
-              const index = Math.floor(elapsed);
-              frame(index, elapsed - index);
-              onProgress(elapsed / cards.length);
-              lastFrame = frameNumber;
-            }
-            animation = requestAnimationFrame(tick);
-          } catch (error) {
-            reject(error);
-          }
-        }
-        animation = requestAnimationFrame(tick);
-      });
-    } finally {
-      cancelAnimationFrame(animation);
-      listeners.abort();
-      if (recorder.state !== "inactive") recorder.stop();
-    }
-    signal.throwIfAborted();
-    if (!chunks.length) throw new Error(failed);
-    const type = (chunks[0].type || recorder.mimeType).split(";")[0];
-    const extension = type === "video/mp4" ? "mp4" : "webm";
-    downloadFile(new File(chunks, `fit-wrapped.${extension}`, { type }));
-    onProgress(1);
-  } finally {
-    stream.getTracks().forEach(track => track.stop());
-  }
+    if (c.isContextLost?.()) throw new Error("Canvas is unavailable. Try another browser to export.");
+  });
+  signal.throwIfAborted();
+  downloadFile(file);
+  onProgress(1);
 }

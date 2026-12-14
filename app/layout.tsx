@@ -5,11 +5,11 @@ import { site } from "./site";
 
 const title = `${site.name} — Your year in motion`;
 const images = [{
-  url: "/fit-wrapped.png",
+  url: "/fit-wrapped.png?v=2",
   width: 1200,
   height: 630,
   type: "image/png",
-  alt: "Fit Wrapped — Your year in motion. An illustrated runner strides across a blue, mint and gold track.",
+  alt: "Fit Wrapped — Your year in motion. A runner on a blue, mint and gold track beside a “Get started” button.",
 }];
 
 export const viewport: Viewport = { themeColor: site.themeColor };
